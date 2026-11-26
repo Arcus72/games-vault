@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import './FilterAside.scss';
 import { FilterSection, FilterValues } from '../../interfaces/main';
 import Checkbox from './Checkbox';
@@ -134,7 +134,7 @@ interface FilterAsideProps {
   defaultOpenMobile?: boolean;
 }
 
-export default function FilterAside({
+function FilterAside({
   onSave,
   onChange,
   skipNames = [],
@@ -168,19 +168,10 @@ export default function FilterAside({
     setIsOpenMobile(false);
   };
 
-  const activeCount = Object.values(values).filter((v) => {
-    if (v === null || v === undefined || v === '') return false;
-    if (Array.isArray(v) && v.length === 0) return false;
-    return true;
-  }).length;
-
   return (
     <aside className={`FilterAside ${isOpenMobile ? 'FilterAside--open' : ''}`}>
       <div className='FilterAside__header-main' onClick={toggleOpenMobile}>
-        <h2 className='FilterAside__title'>
-          Filtry:
-          {activeCount > 0 && <span className='FilterAside__badge'>{activeCount}</span>}
-        </h2>
+        <h2 className='FilterAside__title'>Filtry:</h2>
         <button
           type='button'
           className='FilterAside__toggle'
@@ -262,3 +253,5 @@ export default function FilterAside({
     </aside>
   );
 }
+
+export default memo(FilterAside);

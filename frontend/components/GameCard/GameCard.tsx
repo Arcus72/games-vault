@@ -1,7 +1,7 @@
 'use client';
 import type { Game } from '../../interfaces/main';
 import type { StatusChangeResponse } from '../../interfaces/api';
-import { useState } from 'react';
+import { useState, memo } from 'react';
 import { toggleGameStatus } from '@/lib/api';
 import './GameCard.scss';
 import { showMessage } from '../Message/Message';
@@ -26,11 +26,7 @@ interface Props {
   showOnlyStatsu?: null | 1 | 2 | 3;
 }
 
-export default function GameCard({
-  game,
-  visibleBadges = [1, 2, 3],
-  showOnlyStatsu = null,
-}: Props) {
+function GameCard({ game, visibleBadges = [1, 2, 3], showOnlyStatsu = null }: Props) {
   const [gameStatus, setGameStatus] = useState<number>(game.status);
   const [isStatusEditable, setIsStatusEditable] = useState<boolean>(true);
 
@@ -99,3 +95,5 @@ export default function GameCard({
     </a>
   );
 }
+
+export default memo(GameCard);

@@ -30,11 +30,11 @@
       width: 30ch;
       height: 40px;
       padding: 0 9px;
-      background: $color-input-bg;
-      border: 1px solid $color-border-input;
+      background: $color-bg-deep;
+      border: 1px solid $color-border;
       border-radius: 4px;
       color: $color-text;
-      font-size: $font-size-base;
+      font-size: $font-size-lg;
       letter-spacing: $tracking;
       background-image: url('/assets/search.svg');
       background-size: 20px;
@@ -64,7 +64,7 @@
     overflow-y: auto;
     overflow-x: hidden;
     padding: 6px;
-    background-color: $color-panel-dark;
+    background-color: $color-bg-deep;
     border: 1px solid $color-border;
     border-radius: 8px;
     box-shadow:
@@ -73,7 +73,7 @@
     z-index: 100;
 
     scrollbar-width: thin;
-    scrollbar-color: $color-border-gray transparent;
+    scrollbar-color: $color-border-strong transparent;
 
     &::-webkit-scrollbar {
       width: 6px;
@@ -84,7 +84,7 @@
     }
 
     &::-webkit-scrollbar-thumb {
-      background: $color-border-gray;
+      background: $color-border-strong;
       border-radius: 3px;
 
       &:hover {
@@ -126,17 +126,17 @@
     object-fit: cover;
     border-radius: 4px;
     flex-shrink: 0;
-    background-color: $color-panel;
+    background-color: $color-surface;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
   }
 
   &__gameName {
     flex: 1;
     min-width: 0;
-    font-size: $font-size-base;
+    font-size: $font-size-lg;
     font-weight: 600;
     line-height: 1.3;
-    color: $color-text-soft;
+    color: $color-text;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -150,7 +150,7 @@
     width: 100%;
     min-width: 220px;
     padding: 12px 16px;
-    background-color: $color-panel-dark;
+    background-color: $color-bg-deep;
     border: 1px solid $color-border;
     border-radius: 8px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);

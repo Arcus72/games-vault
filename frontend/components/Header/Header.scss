@@ -4,17 +4,19 @@
 .Header {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
   display: flex;
   align-items: center;
+  gap: 20px;
   height: $header-height;
   padding: 0 30px 0 9px;
-  background: $color-black;
+  background: $color-bg-deep;
   border-bottom: 1px solid $color-border;
 
   &__brand {
     display: flex;
     align-items: center;
+    flex-shrink: 0;
   }
 
   &__chest {
@@ -34,6 +36,67 @@
     color: $color-yellow;
   }
 
+  &__menuToggle {
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    width: 42px;
+    height: 42px;
+    margin-left: auto;
+    border-radius: 8px;
+    border: 1px solid $color-border;
+    background: $color-surface;
+    flex-shrink: 0;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+
+    &:hover {
+      border-color: $color-border-strong;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $color-yellow;
+      outline-offset: 2px;
+    }
+
+    &--open {
+      border-color: $color-yellow;
+
+      .Header__menuBar:nth-child(1) {
+        transform: translateY(7px) rotate(45deg);
+      }
+
+      .Header__menuBar:nth-child(2) {
+        opacity: 0;
+      }
+
+      .Header__menuBar:nth-child(3) {
+        transform: translateY(-7px) rotate(-45deg);
+      }
+    }
+  }
+
+  &__menuBar {
+    width: 20px;
+    height: 2px;
+    border-radius: 2px;
+    background-color: $color-text;
+    transition:
+      transform 0.2s ease,
+      opacity 0.2s ease;
+  }
+
+  &__menu {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    gap: 16px;
+  }
+
   &__nav {
     display: flex;
     align-items: center;
@@ -47,6 +110,7 @@
     letter-spacing: $tracking;
     padding: 9px 14px;
     border: 1px solid transparent;
+    white-space: nowrap;
     text-shadow: 0 4px 4px rgba(0, 0, 0, 0.67);
 
     &--active {
@@ -55,6 +119,25 @@
       border-color: $color-yellow;
       border-radius: 13px;
     }
+  }
+
+  &__search {
+    display: flex;
+    align-items: center;
+    flex-shrink: 1;
+    min-width: 0;
+
+    .DynamicSearchBar {
+      height: auto;
+      width: 100%;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
   }
 
   &__avatar {
@@ -71,11 +154,11 @@
     width: 32px;
     height: 32px;
   }
+
   &__userButton {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    margin: 0 5px;
     padding: 6px 12px;
     font-family: inherit;
     font-size: 0.9rem;
@@ -83,7 +166,7 @@
     letter-spacing: 0.4px;
     text-decoration: none;
     white-space: nowrap;
-    color: $color-black;
+    color: $color-bg-deep;
     background-color: $color-yellow;
     border: none;
     border-radius: 7px;
@@ -126,48 +209,135 @@
     }
   }
 
-  @media (max-width: 900px) {
-    height: $header-height-mobile;
-    flex-wrap: wrap;
-    align-content: center;
-    padding: 0 12px 0 6px;
-
-    &__brand {
-      margin-right: auto;
-    }
+  @media (max-width: 1200px) {
+    gap: 12px;
+    padding: 0 16px 0 9px;
 
     &__chest {
-      width: 40px;
-      height: 40px;
+      width: 56px;
+      height: 56px;
     }
 
     &__title {
-      font-size: $font-size-base;
+      font-size: 23px;
       width: auto;
-      margin-left: 6px;
+      margin-left: 8px;
+    }
+
+    &__menu {
+      gap: 12px;
     }
 
     &__nav {
-      order: 1;
-      flex-basis: 100%;
-      justify-content: center;
+      gap: 14px;
+    }
+
+    &__link {
+      font-size: $font-size-lg;
+      letter-spacing: 0.5px;
+      padding: 7px 10px;
+    }
+
+    &__search {
+      .DynamicSearchBar__SearchBar input {
+        width: 20ch;
+        font-size: $font-size-md;
+      }
+    }
+  }
+
+  @media (max-width: 900px) {
+    height: $header-height-mobile;
+    padding: 0 14px 0 8px;
+    justify-content: space-between;
+
+    &__chest {
+      width: 44px;
+      height: 44px;
+    }
+
+    &__title {
+      font-size: $font-size-lg;
+      width: auto;
+      margin-left: 8px;
+    }
+
+    &__menuToggle {
+      display: flex;
+    }
+
+    &__menu {
+      display: none;
+      position: fixed;
+      top: $header-height-mobile;
+      left: 0;
+      right: 0;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+      padding: 16px 14px 20px;
+      background: $color-bg-deep;
+      border-bottom: 1px solid $color-border;
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.75);
+      max-height: calc(100dvh - #{$header-height-mobile});
+      overflow-y: auto;
+      z-index: 19;
+
+      &--open {
+        display: flex;
+      }
+    }
+
+    &__search {
+      order: -1;
+      width: 100%;
+
+      .DynamicSearchBar__SearchBar input {
+        width: 100%;
+        font-size: $font-size-lg;
+      }
+
+      .DynamicSearchBar__games,
+      .DynamicSearchBar__errorMessage {
+        left: 0;
+        right: 0;
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+      }
+    }
+
+    &__nav {
+      flex-direction: column;
+      align-items: stretch;
       margin: 0;
       gap: 6px;
     }
 
-    &__userButton {
-      margin-left: 10px;
-      font-size: $font-size-base;
-    }
-
     &__link {
-      font-size: $font-size-base;
+      font-size: $font-size-lg;
       letter-spacing: 0.5px;
-      padding: 6px 8px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      text-align: left;
 
       &--active {
         border-radius: 9px;
       }
+    }
+
+    &__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid $color-border;
+    }
+
+    &__userButton {
+      flex: 1 1 120px;
+      padding: 9px 12px;
+      font-size: $font-size-md;
     }
 
     &__avatar {

@@ -131,7 +131,7 @@
     margin-top: 18px;
     max-width: 658px;
     text-align: center;
-    color: $color-text-chat-muted;
+    color: $color-text-muted;
     font-size: $font-size-lg;
     letter-spacing: $tracking;
   }
@@ -140,7 +140,7 @@
     margin-top: 36px;
     width: 606px;
     max-width: 100%;
-    background: $color-panel;
+    background: $color-surface;
     border-radius: $radius-panel;
     padding-bottom: 8px;
   }
@@ -154,7 +154,7 @@
     font-size: $font-size-xs;
     font-weight: 800;
     letter-spacing: $tracking;
-    color: $color-text-chat-muted;
+    color: $color-text-muted;
   }
 
   &__tryAskingSparkle {
@@ -168,7 +168,7 @@
     width: 100%;
     padding: 10px 22px;
     border-bottom: 1px solid $color-border;
-    font-size: $font-size-base;
+    font-size: $font-size-lg;
     letter-spacing: $tracking;
     font-weight: 500;
     color: #efefef;
@@ -405,7 +405,7 @@
     }
 
     &__emptySub {
-      font-size: $font-size-base;
+      font-size: $font-size-lg;
     }
 
     &__window {
@@ -421,7 +421,7 @@
 
     &__bubble {
       max-width: 88%;
-      font-size: $font-size-base;
+      font-size: $font-size-lg;
       padding: 12px 18px;
 
       &--bot {
@@ -445,7 +445,7 @@
     }
 
     &__inputField {
-      font-size: $font-size-base;
+      font-size: $font-size-lg;
     }
 
     &__inputSend {

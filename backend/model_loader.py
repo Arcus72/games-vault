@@ -40,11 +40,11 @@ def get_als_artifacts() -> dict:
 
     return joblib.load("als_artifacts.joblib")
 
-def get_als_recommendations(user_id: int, N: int = 100) -> list[int]:
+def get_als_recommendations(user_id: int, N: int = 100) -> dict[int, float]:
     """Zwraca listę rekomendowanych ID gier dla danego użytkownika na podstawie modelu ALS."""
 
     artifacts = get_als_artifacts()
-    
+
     model = artifacts["model"]
     user_item_matrix = artifacts["user_item_matrix"]
     user_to_index = artifacts["user_to_index"]

@@ -52,7 +52,8 @@ export default function SettingsPage() {
   const handleSteamIdForm = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const submitter = (e.nativeEvent as unknown as globalThis.SubmitEvent)
+      .submitter as HTMLButtonElement | null;
     const buttonName = submitter?.name;
 
     if (buttonName === 'send') {

@@ -1,5 +1,5 @@
-@use "../../styles/variables" as *;
-@use "../../styles/fonts" as *;
+@use '../../styles/variables' as *;
+@use '../../styles/fonts' as *;
 
 .Library {
   padding: 0 10px 24px;
@@ -8,7 +8,7 @@
     font-size: $font-size-xl;
     font-weight: 800;
     letter-spacing: $tracking;
-    color: $color-text-soft;
+    color: $color-text;
     margin: 0 0 12px 13px;
   }
 
@@ -17,7 +17,7 @@
     align-items: center;
     height: 45px;
     padding: 3px;
-    background: $color-panel-dark;
+    background: $color-bg-deep;
     border: 1px solid $color-border;
     border-radius: $radius-input;
   }
@@ -38,7 +38,7 @@
 
     &--active {
       background: linear-gradient(92deg, $color-yellow 1%, $color-orange 98%);
-      color: $color-panel-dark;
+      color: $color-bg-deep;
     }
   }
 

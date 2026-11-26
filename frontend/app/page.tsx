@@ -24,7 +24,6 @@ export default function MainPage() {
 
   useEffect(() => {
     const filterData = { page: page, ...filters };
-    console.log(filters);
     getGames(filterData)
       .then((res) => {
         setGames(res?.games ?? []);
@@ -67,7 +66,7 @@ export default function MainPage() {
           {games.length == 0 ? (
             <div className='Gallery__noGameFound'>Nie znaleziono gier</div>
           ) : (
-            <div className='grid'>
+            <div className='layout__grid'>
               {games.map((g) => (
                 <GameCard key={g.appid} game={g} visibleBadges={isLogged() ? [1, 2] : []} />
               ))}

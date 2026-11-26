@@ -9,7 +9,6 @@ import Fab from '../../components/Fab/Fab';
 import { getUserGames } from '../../lib/api';
 import type { Game } from '../../interfaces/main';
 import { FilterValues } from '../../interfaces/main';
-import { showMessage } from '@/components/Message/Message';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 
@@ -84,7 +83,7 @@ export default function LibraryPage() {
           {games.length == 0 ? (
             <div className='Library__noGameFound'>Żadna gra nie została jeszcze dodana</div>
           ) : (
-            <div className='grid'>
+            <div className='layout__grid'>
               {games.map((g) => (
                 <GameCard
                   key={g.appid}

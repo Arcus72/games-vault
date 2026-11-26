@@ -12,8 +12,7 @@ export default function AktywacjaPage() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    const activateToken: string = searchParams.get('token');
-    console.log(activateToken);
+    const activateToken: string = searchParams.get('token') || '';
     activateAccount(activateToken)
       .then(() => {
         setIsSuccess(true);

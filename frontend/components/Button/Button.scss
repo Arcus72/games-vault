@@ -1,5 +1,5 @@
-@use "../../styles/variables" as *;
-@use "../../styles/fonts" as *;
+@use '../../styles/variables' as *;
+@use '../../styles/fonts' as *;
 
 .Button {
   display: inline-flex;
@@ -42,6 +42,6 @@
 
   &--gray {
     background: rgba(92, 92, 92, 0.32);
-    border: 2px solid $color-border-gray;
+    border: 2px solid $color-border-strong;
   }
 }

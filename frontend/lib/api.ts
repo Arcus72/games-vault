@@ -14,8 +14,6 @@ import { AuthUser } from '../interfaces/main';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  console.log(body);
-
   const res = await fetch(`${API_URL}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

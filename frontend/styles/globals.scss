@@ -1,5 +1,5 @@
-@use "./variables" as *;
-@use "./fonts" as *;
+@use './variables' as *;
+@use './fonts' as *;
 
 * {
   box-sizing: border-box;
@@ -10,7 +10,7 @@
 body {
   background: $color-bg;
   color: $color-text;
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: 'Inter', system-ui, sans-serif;
 }
 
 button {
@@ -49,6 +49,12 @@ a {
     padding: 16px 28px 40px;
   }
 
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+    gap: 22px 32px;
+  }
+
   @media (max-width: 900px) {
     flex-direction: column;
 
@@ -67,10 +73,4 @@ a {
       padding: 16px 16px 40px;
     }
   }
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
-  gap: 22px 32px;
 }
