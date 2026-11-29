@@ -1,6 +1,6 @@
-"use client";
-import { createContext, useContext, useEffect, useState } from "react";
-import { AuthUser } from "../interfaces/main";
+'use client';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { AuthUser } from '../interfaces/main';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -10,7 +10,7 @@ interface AuthContextValue {
   updateUserData: <K extends keyof AuthUser>(name: K, value: AuthUser[K]) => void;
 }
 
-const STORAGE_KEY = "auth_user";
+const STORAGE_KEY = 'auth_user';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -63,6 +63,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }

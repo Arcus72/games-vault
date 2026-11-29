@@ -1,5 +1,5 @@
-@use "../../styles/variables" as *;
-@use "../../styles/fonts" as *;
+@use '../../styles/variables' as *;
+@use '../../styles/fonts' as *;
 
 .GameCard {
   position: relative;
@@ -20,10 +20,11 @@
     left: 0;
     bottom: 12px;
     height: 35px;
-    width: 165px;
+    width: min-content;
+    padding-right: 10px;
     display: flex;
     align-items: center;
-    background: linear-gradient(90deg, $color-black 37.5%, rgba(0, 0, 0, 0) 100%);
+    background: rgba($color-bg-deep, 0.7);
   }
 
   &__nameBar {
@@ -37,7 +38,7 @@
 
   &__name {
     padding-left: 16px;
-    font-size: $font-size-base;
+    font-size: $font-size-lg;
     font-weight: 500;
     white-space: nowrap;
   }
@@ -49,7 +50,7 @@
     padding: 4px 7px;
     background: rgba(12, 12, 12, 0.83);
     border-radius: 6px;
-    font-size: $font-size-base;
+    font-size: $font-size-lg;
     font-weight: 500;
   }
 
@@ -88,8 +89,8 @@
     z-index: 1;
     width: 30px;
     height: 30px;
-    border: 1px solid $color-border-gray;
-    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid $color-border-strong;
+    background: rgba(255, 255, 255, 0.493);
     border-radius: 50%;
     cursor: pointer;
 

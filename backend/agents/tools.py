@@ -1,13 +1,33 @@
-from typing import Any
 from datetime import date
-from rapidfuzz import process, fuzz
+from typing import Any
 
-from database.models import SteamGames, Genres, Languages, Tags, Platforms, UserGameLibrary
 from database.database import get_db
+from database.models import (
+    Genres,
+    Languages,
+    Platforms,
+    SteamGames,
+    Tags,
+    UserGameLibrary,
+)
+from model_loader import get_embedding
+from pydantic import ValidationError
+from rapidfuzz import fuzz, process
 from schemas.schemas import GameFilter
 
+VECTOR_SIMILARITY_THRESHOLD = 0.70
+FUZZY_SCORE_THRESHOLD = 70.0
 
-def apply_filters(query, filters: dict):
+def _ensure_list(value: Any) -> list[str]:
+    """Upewnia się, że wartość filtra tekstowego jest listą niepustych stringów."""
+    if isinstance(value, str):
+        return [value] if value.strip() else []
+    if isinstance(value, (list, tuple, set)):
+        return [str(v) for v in value if v is not None and str(v).strip()]
+    return []
+
+
+def apply_filters(query, filters: GameFilter | dict[str, Any] | None):
     """Aplikuje filtry użytkownika do zapytania SQLAlchemy."""
     if not filters:
         return query
@@ -26,50 +46,50 @@ def apply_filters(query, filters: dict):
 
         # Filtry ceny
         if filter_name == "price_max":
-            query = query.filter(SteamGames.price <= value)
+            try:
+                query = query.filter(SteamGames.price <= float(value))
+            except (ValueError, TypeError):
+                continue
 
         # Filtry premier
         elif filter_name == "IsReleased":
-            if value is True:
-                query = query.filter(
-                    SteamGames.release_date.isnot(None), SteamGames.release_date != ""
-                )
-            elif value is False:
-                query = query.filter(
-                    (SteamGames.release_date.is_(None))
-                    | (SteamGames.release_date == "")
-                )
+            query = query.filter(SteamGames.is_released == int(value))
 
         # Filtry dat
         elif filter_name == "release_date_min_year":
-            query = query.filter(SteamGames.release_date >= date(int(value), 1, 1))
+            try:
+                query = query.filter(SteamGames.release_date >= date(int(value), 1, 1))
+            except (ValueError, TypeError):
+                continue
         elif filter_name == "release_date_max_year":
-            query = query.filter(SteamGames.release_date <= date(int(value), 12, 31))
+            try:
+                query = query.filter(SteamGames.release_date <= date(int(value), 12, 31))
+            except (ValueError, TypeError):
+                continue
 
+        # Filtry relacyjne (zabezpieczone przed rozbiciem stringa na znaki)
         # Filtry gatunków
         elif filter_name == "genres":
-            for genre_name in value:
+            for genre_name in _ensure_list(value):
                 query = query.filter(SteamGames.genres.any(Genres.genre.ilike(f"%{genre_name}%")))
 
         # Filtry języków
         elif filter_name == "languages":
-            for lang_name in value:
+            for lang_name in _ensure_list(value):
                 query = query.filter(SteamGames.languages.any(Languages.language.ilike(f"%{lang_name}%")))
 
         # Filtry tagów
         elif filter_name == "tags":
-            for tag_name in value:
+            for tag_name in _ensure_list(value):
                 query = query.filter(SteamGames.tags.any(Tags.tag.ilike(f"%{tag_name}%")))
 
         # Filtry platform
         elif filter_name == "platforms":
-            for platform_name in value:
+            for platform_name in _ensure_list(value):
                 query = query.filter(SteamGames.platforms.any(Platforms.platform.ilike(f"%{platform_name}%")))
 
     return query
 
-
-FUZZY_SCORE_THRESHOLD = 70.0
 
 def search_game_id(game_name: str) -> dict[str, Any]:
     """Wyszukuje ID (appid) oraz dokładną nazwę gry w bazie danych."""
@@ -79,7 +99,6 @@ def search_game_id(game_name: str) -> dict[str, Any]:
 
     db = next(get_db())
     try:
-        # Dopasowanie rozmyte (RapidFuzz)
         games_dict = dict(
             db.query(SteamGames.name, SteamGames.appid)
             .filter(SteamGames.name.isnot(None))
@@ -125,38 +144,117 @@ def search_game_id(game_name: str) -> dict[str, Any]:
         db.close()
 
 
-def get_user_library(user_id: int):
+def search_game_id_by_vector(game_name: str) -> dict[str, Any]:
+    """Wyszukuje ID (appid) oraz dokładną nazwę gry przy użyciu embeddingów (pgvector)."""
+    clean_name = (game_name or "").strip()
+    if not clean_name:
+        return {"status": "error", "message": "Pusta nazwa gry", "appid": None}
+
+    db = next(get_db())
+    try:
+        query_vector = get_embedding(clean_name)
+
+        result = (
+            db.query(
+                SteamGames.appid,
+                SteamGames.name,
+                SteamGames.embedding_name.cosine_distance(query_vector).label(
+                    "distance"
+                ),
+            )
+            .filter(
+                SteamGames.name.isnot(None),
+                SteamGames.embedding_name.isnot(None),
+            )
+            .order_by("distance")
+            .first()
+        )
+
+        if not result:
+            return {
+                "status": "not_found",
+                "message": "Baza gier jest pusta lub brak wygenerowanych embeddingów",
+                "appid": None,
+                "searched_query": clean_name,
+            }
+
+        appid, best_title, distance = result
+        similarity = max(0.0, 1.0 - float(distance))
+
+        if similarity >= VECTOR_SIMILARITY_THRESHOLD:
+            print(
+                f"🎯 Vector Match: '{clean_name}' -> '{best_title}' "
+                f"(appid: {appid}, similarity: {similarity * 100:.1f}%)"
+            )
+            return {
+                "status": "success",
+                "appid": appid,
+                "matched_name": best_title,
+                "searched_query": clean_name,
+            }
+
+        print(
+            f"⚠️ Zbyt słabe dopasowanie dla '{clean_name}' "
+            f"(najbliżej: '{best_title}', similarity: {similarity * 100:.1f}%)"
+        )
+        return {
+            "status": "not_found",
+            "message": f"Nie znaleziono gry: {clean_name}",
+            "appid": None,
+            "searched_query": clean_name,
+        }
+
+    except Exception as e:
+        print(f"❌ Błąd w search_game_id_by_vector: {e}")
+        return {"status": "error", "message": str(e), "appid": None}
+    finally:
+        db.close()
+
+
+def get_user_library(user_id: int | None) -> list[int]:
+    """Zwraca listę appid gier posiadanych przez użytkownika (status == 2)."""
     if user_id is None:
         return []
 
     db = next(get_db())
+    try:
+        library_games = (
+            db.query(UserGameLibrary.appid)
+            .filter(
+                UserGameLibrary.user_id == user_id,
+                UserGameLibrary.status == 2,
+            )
+            .all()
+        )
+        return [appid for (appid,) in library_games]
+    finally:
+        db.close()
 
-    library_games = (
-        db.query(UserGameLibrary.appid)
-        .filter(UserGameLibrary.user_id == user_id)
-        .all()
-    )
 
-    return [appid for (appid,) in library_games]
+def _to_game_filter(data: GameFilter | dict[str, Any] | None) -> GameFilter:
+    """Bezpiecznie konwertuje słownik lub obiekt na GameFilter, ignorując błędne pola."""
+    if isinstance(data, GameFilter):
+        return data
+    if not isinstance(data, dict) or not data:
+        return GameFilter()
+
+    try:
+        return GameFilter(**data)
+    except ValidationError as e:
+        # Usuwamy tylko te klucze, które nie przeszły walidacji
+        invalid_keys = {err["loc"][0] for err in e.errors() if err.get("loc")}
+        cleaned_data = {k: v for k, v in data.items() if k not in invalid_keys}
+        return GameFilter(**cleaned_data)
 
 
 def merge_filters(
     message_filters: GameFilter | dict | None,
     config_filters: GameFilter | dict | None,
 ) -> GameFilter:
-    # Standaryzacja do instancji GameFilter
-    msg_filters = (
-        message_filters
-        if isinstance(message_filters, GameFilter)
-        else GameFilter(**(message_filters or {}))
-    )
-    cfg_filters = (
-        config_filters
-        if isinstance(config_filters, GameFilter)
-        else GameFilter(**(config_filters or {}))
-    )
+    """Scala filtry z konfiguracji oraz wiadomości użytkownika (wiadomość ma wyższy priorytet)"""
+    msg_filters = _to_game_filter(message_filters)
+    cfg_filters = _to_game_filter(config_filters)
 
-    # Pobranie filtrów z wiadomości i nadpisanie ich filtrami z config
     merged_filters = cfg_filters.model_dump(exclude_none=True) | msg_filters.model_dump(exclude_none=True)
 
     return GameFilter(**merged_filters)

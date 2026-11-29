@@ -1,15 +1,51 @@
-@use "../../styles/variables" as *;
-@use "../../styles/fonts" as *;
+@use '../../styles/variables' as *;
+@use '../../styles/fonts' as *;
 
 .FilterAside {
   padding: 26px 0 40px;
 
+  &__header-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
   &__title {
+    display: flex;
+    align-items: center;
     font-size: $font-size-xl;
     font-weight: 800;
     letter-spacing: $tracking;
-    color: $color-text-soft;
+    color: $color-text;
     margin: 0 0 20px 22px;
+  }
+
+  &__badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    margin-left: 8px;
+    background: $color-yellow;
+    color: $color-bg-deep;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  &__toggle {
+    display: none;
+  }
+
+  &__content {
+    display: block;
+  }
+
+  &__collapse-bottom {
+    display: none;
   }
 
   &__search {
@@ -18,11 +54,11 @@
     height: 40px;
     margin: 0 auto 20px;
     padding: 0 9px;
-    background: $color-input-bg;
-    border: 1px solid $color-border-input;
+    background: $color-bg-deep;
+    border: 1px solid $color-border;
     border-radius: 4px;
     color: $color-text;
-    font-size: $font-size-base;
+    font-size: $font-size-lg;
     letter-spacing: $tracking;
 
     &::placeholder {
@@ -37,18 +73,18 @@
     margin: 0 auto;
     appearance: none;
     padding: 0 34px 0 12px;
-    background: $color-input-bg
+    background: $color-bg-deep
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23efca08' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
       no-repeat right 12px center / 12px 8px;
-    border: 1px solid $color-border-input;
+    border: 1px solid $color-border;
     border-radius: $radius-btn;
-    color: $color-text-soft;
+    color: $color-text;
     font: inherit;
-    font-size: $font-size-base;
+    font-size: $font-size-lg;
     cursor: pointer;
 
     &:hover {
-      border-color: $color-border-gray;
+      border-color: $color-border-strong;
     }
 
     &:focus-visible {
@@ -57,8 +93,8 @@
     }
 
     option {
-      background: $color-panel;
-      color: $color-text-soft;
+      background: $color-surface;
+      color: $color-text;
     }
   }
 
@@ -88,13 +124,13 @@
   &__label {
     font-size: $font-size-sm;
     font-weight: 700;
-    color: $color-text-label;
+    color: $color-text-subtle;
   }
 
   &__chevron {
     font-size: $font-size-sm;
     font-weight: 700;
-    color: $color-border-dim;
+    color: $color-border-strong;
     transform: rotate(0deg); /* closed: points right */
     transition: transform 0.2s;
     margin-bottom: 5px;
@@ -119,14 +155,14 @@
       background: linear-gradient(
         to right,
         $color-yellow var(--filters-slider-fill),
-        $color-border-dim var(--filters-slider-fill)
+        $color-border-strong var(--filters-slider-fill)
       );
     }
 
     &::-moz-range-track {
       height: 3px;
       border-radius: 2px;
-      background: $color-border-dim;
+      background: $color-border-strong;
     }
 
     &::-moz-range-progress {
@@ -189,7 +225,7 @@
   &__year-dash {
     width: 34px;
     height: 2px;
-    background: $color-border-dim;
+    background: $color-border-strong;
   }
 
   &__tags {
@@ -216,7 +252,7 @@
     background: rgba(239, 202, 8, 0.33);
 
     &::after {
-      content: "✓";
+      content: '✓';
       color: $color-yellow;
       font-size: $font-size-md;
       font-weight: 500;
@@ -242,5 +278,111 @@
   &__btn {
     flex: 1;
     height: 46px;
+  }
+
+  @media (max-width: 900px) {
+    padding: 16px 0;
+
+    &__header-main {
+      padding: 0 16px 0 22px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    &__title {
+      margin: 0;
+    }
+
+    &__toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      background: $color-bg-deep;
+      border: 1px solid $color-border;
+      border-radius: $radius-btn;
+      color: $color-yellow;
+      font-family: inherit;
+      font-size: $font-size-sm;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition:
+        background 0.2s,
+        border-color 0.2s,
+        color 0.2s;
+
+      &:hover,
+      &:active {
+        background: rgba(239, 202, 8, 0.12);
+        border-color: $color-yellow;
+      }
+    }
+
+    &__toggle-chevron {
+      width: 10px;
+      height: 7px;
+      transition: transform 0.25s ease;
+      transform: rotate(0deg);
+    }
+
+    &__content {
+      display: none;
+      padding-top: 18px;
+    }
+
+    &--open {
+      padding-bottom: 24px;
+
+      .FilterAside__content {
+        display: block;
+      }
+
+      .FilterAside__toggle-chevron {
+        transform: rotate(180deg);
+      }
+    }
+
+    &__collapse-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: calc(100% - 30px);
+      margin: 16px auto 0;
+      padding: 11px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid $color-border;
+      border-radius: $radius-btn;
+      color: $color-text-muted;
+      font-family: inherit;
+      font-size: $font-size-sm;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition:
+        color 0.2s,
+        border-color 0.2s,
+        background 0.2s;
+
+      &:hover,
+      &:active {
+        color: $color-yellow;
+        border-color: $color-yellow;
+        background: rgba(239, 202, 8, 0.08);
+
+        .FilterAside__collapse-icon {
+          stroke: $color-yellow;
+        }
+      }
+    }
+
+    &__collapse-icon {
+      width: 10px;
+      height: 7px;
+      stroke: $color-text-muted;
+      transition: stroke 0.2s;
+    }
   }
 }

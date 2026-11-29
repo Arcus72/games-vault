@@ -8,6 +8,7 @@ from sqlalchemy import and_, nulls_last
 from sqlalchemy.orm import Session
 from config.settings import get_settings
 from fastapi.middleware.cors import CORSMiddleware
+<<<<<<< HEAD
 from database.database import get_db
 from auth.user_auth import (
     authenticate_session, 
@@ -51,10 +52,35 @@ from schemas.schemas import (
     UserSessionResponse, 
     SessionResponse
 )
+=======
+from schemas.schemas import GameFilter, GamesFilterRespone, UserCreate, UserLogin, GameSearchRespone, GameRespone, UserLibraryFilters, UserPasswordChange, SteamIdUpdate
+>>>>>>> 66ea7f88b9bdd2bc5af6c99b50db44db8b29afc3
 from graph import chatbot_app
 from langchain_core.messages import HumanMessage
+from contextlib import asynccontextmanager
+from model_loader import get_als_artifacts, get_embedding_model, get_llm_model
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # --- STARTUP (wykonuje się raz przy uruchomieniu serwera) ---
+    print("🚀 Inicjalizacja zasobów aplikacji...")
+    get_embedding_model()
+    get_als_artifacts()
+    get_llm_model()
+    print("✅ Wszystkie modele załadowane do pamięci.")
+
+    yield  # W tym momencie aplikacja zaczyna przyjmować zapytania
+
+    # --- SHUTDOWN (wykonuje się przy zamykaniu serwera) ---
+    print("🛑 Zamykanie aplikacji i czyszczenie zasobów...")
+    get_embedding_model.cache_clear()
+    get_als_artifacts.cache_clear()
+    get_llm_model.cache_clear()
+
 
 app = FastAPI(
+<<<<<<< HEAD
     title="Games Vault API",
     description="API for managing Steam game libraries and recommendations.",
     version="1.0.0",
@@ -63,6 +89,11 @@ app = FastAPI(
     openapi_url="/openapi.json",
     debug=get_settings().DEBUG,
 )
+=======
+    lifespan=lifespan,
+)
+# uzupełnić to musze
+>>>>>>> 66ea7f88b9bdd2bc5af6c99b50db44db8b29afc3
 
 app.add_middleware(
     CORSMiddleware,
@@ -118,9 +149,9 @@ async def create_user(request: Request, data: UserCreate, session: UserSession =
 
     password_hash = gen_password_hash(password)
     new_user = Users(
-        username=username, 
-        email=email, 
-        password_hash=password_hash, 
+        username=username,
+        email=email,
+        password_hash=password_hash,
         active=0
     )
     db.add(new_user)
@@ -129,7 +160,7 @@ async def create_user(request: Request, data: UserCreate, session: UserSession =
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     new_activation_token = UserActivationTokens(
-        user_id=new_user.id, 
+        user_id=new_user.id,
         token=token_hash,
         created_at=datetime.now(timezone.utc),
         expires_at=datetime.now(timezone.utc) + timedelta(days=1)
@@ -137,6 +168,7 @@ async def create_user(request: Request, data: UserCreate, session: UserSession =
     db.add(new_activation_token)
     status = send_activation_email(new_user.email, token)
     if status.get("status") != "200":
+<<<<<<< HEAD
         db.rollback()
         raise HTTPException(status_code=500, detail=status.get("message", "Wystąpił błąd podczas wysyłania emaila aktywacyjnego ze wględu na błedny mail lub błąd. Konto nie zostało dodane"))
     db.commit()
@@ -146,6 +178,12 @@ async def create_user(request: Request, data: UserCreate, session: UserSession =
 
 @app.post("/api/activate_user/{token}", response_model=dict)
 async def activate_user(token: str, db: Session = Depends(get_db)) -> dict:
+=======
+        raise HTTPException(status_code=500, detail=status.get("message", "Wystąpił błąd podczas wysyłania emaila aktywacyjnego."))
+    return {"message": "Link aktywacyjny wysłany na email", "user_id": new_user.id}
+@app.post("/api/activate_user/{token}")
+async def activate_user(token: str, db: Session = Depends(get_db)):
+>>>>>>> 66ea7f88b9bdd2bc5af6c99b50db44db8b29afc3
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     activation_token = db.query(UserActivationTokens).filter(UserActivationTokens.token == token_hash).first()
     if not activation_token:
@@ -180,7 +218,7 @@ async def login(request: Request, response: Response, data: UserLogin, db: Sessi
         raise HTTPException(status_code=403, detail="Konto jest nieaktywne. Należy je aktywować poprzez kliknięcie w link aktywacyjny wysłany na adres e-mail.")
     elif not checkpw(password.encode('utf-8'), user.password_hash.encode('utf-8')):
         raise HTTPException(status_code=401, detail="Błędny mail lub hasło.")
-    
+
     attach_user_to_session(session.session_id, user.id, db)
     return {"message": "Zalogowano pomyślnie.", "user_id": user.id}
 
@@ -247,7 +285,7 @@ def get_steam_games(filters: GameFilter, session: UserSession = Depends(authenti
     games, total_pages = GamesPagination(query, page, page_size)
     if not games or total_pages == 0:
         raise HTTPException(status_code=404, detail="Nie znaleziono gier.")
-    
+
     if session.user_id is not None:
             games_result = [
                 GameRespone(
@@ -383,7 +421,7 @@ def add_games_from_steam(user_session: UserSession = Depends(authenticate_user),
         user = db.query(Users).filter(Users.id == user_id).first()
         if not user or not user.steam_id:
             raise HTTPException(status_code=404, detail="Nie znaleziono użytkownika lub brak Steam ID.")
-        
+
         steam_id64 = GET_STEAM64(user.steam_id)
         games_list = get_steam_library_games_list(steam_id64)
 

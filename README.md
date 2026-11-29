@@ -59,6 +59,46 @@ docker compose up --watch
 
 The database is restored from `db/GamesVault_DB.backup` only on first start (empty volume). To restore a changed backup, run `docker compose down -v` first (this deletes the database data). Docker uses Python 3.12 and Node 20.
 
+4. Database backup and restore
+
+Run all commands from the project root directory.
+
+Download backup:
+
+```bash
+./db_backup/download_backup.sh
+```
+
+_Windows:_
+
+```cmd
+.\db_backup\download_backup.bat
+```
+
+Restore:
+
+```bash
+./db_backup/restore_backup.sh
+```
+
+_Windows:_
+
+```cmd
+.\db_backup\restore_backup.bat
+```
+
+Create backup:
+
+```bash
+./db_backup/create_backup.sh
+```
+
+_Windows:_
+
+```cmd
+.\db_backup\create_backup.bat
+```
+
 ## Installation (without Docker)
 
 Prerequisites:

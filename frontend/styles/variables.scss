@@ -1,26 +1,20 @@
-// brand
-$color-yellow: #efca08;
-$color-orange: #d97706;
+// main color pallet
+$color-yellow: #efca08; // ~30%
+$color-orange: #d97706; //  ~2%
 
 // surfaces
 $color-bg: #161616;
-$color-black: #000;
-$color-panel: #1a1a1c;
-$color-panel-dark: #09090b;
-$color-input-bg: #08080a;
+$color-surface: #1a1a1c;
+$color-bg-deep: #09090b;
 
 // borders
-$color-border: #2a2a2e;
-$color-border-input: #353439;
-$color-border-gray: #5c5c5c;
-$color-border-dim: #3e3e3e;
+$color-border: #2c2c30;
+$color-border-strong: #4a4a4f;
 
 // text
-$color-text: #fff;
-$color-text-soft: #e4e1e7;
-$color-text-muted: #8798af;
-$color-text-label: #676767;
-$color-text-chat-muted: #8c8e81;
+$color-text: #ffffff;
+$color-text-muted: #8b95a5;
+$color-text-subtle: #676767;
 
 // gradients
 $grad-brand: linear-gradient(105deg, $color-yellow 0%, $color-orange 100%);
