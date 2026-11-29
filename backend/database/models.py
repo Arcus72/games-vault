@@ -1,4 +1,4 @@
-from sqlalchemy import Integer, String, Float, ForeignKey, DateTime, Date, func, case
+from sqlalchemy import Integer, PrimaryKeyConstraint, String, Float, ForeignKey, DateTime, Date, func, case
 from sqlalchemy.orm import Mapped, mapped_column, relationship, column_property
 from pgvector.sqlalchemy import Vector
 from database.database import Base
@@ -27,7 +27,7 @@ class Users(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     username: Mapped[str] = mapped_column(String, unique=True, index=True)
     email: Mapped[str] = mapped_column(String, unique=True, index=True)
-    steam_id: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=True)
+    steam_id: Mapped[str] = mapped_column(String, index=True, nullable=True)
     password_hash: Mapped[str] = mapped_column(String, nullable=False)
     active: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -37,7 +37,7 @@ class UserActivationTokens(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("tbl_Users.id"), index=True, nullable=False)
     token: Mapped[str] = mapped_column(String, unique=True, index=True)
-    created_at: Mapped[DateTime] = mapped_column(DateTime, index=True, nullable=False)
+    created_at: Mapped[DateTime] = mapped_column(DateTime, index=True, nullable=False, default=func.now())
     expires_at: Mapped[DateTime] = mapped_column(DateTime, index=True, nullable=False)
 
     user: Mapped["Users"] = relationship()
@@ -145,17 +145,21 @@ class Platforms(Base):
 class UserGameLibrary(Base):
     __tablename__ = "tbl_UserGameLibrary"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("tbl_Users.id"), index=True, nullable=False)
     appid: Mapped[int] = mapped_column(Integer, ForeignKey("tbl_SteamGames.appid"), index=True, nullable=False)
     status: Mapped[int] = mapped_column(Integer, index=True, nullable=False)    # 1 -> Wishlist 2 -> Library 3 -> Library_Hidden
     FromSteam: Mapped[int] = mapped_column(Integer, index=True, nullable=False, default=0) # 0 -> Nie z Steam, 1 -> Z Steam
     playtime_forever: Mapped[int] = mapped_column(Integer, index=True, nullable=True, default=0) # Czas gry w minutach
 
-class UserComments(Base):
-    __tablename__ = "tbl_UserComments"
+    __table_args__ = (
+        PrimaryKeyConstraint('user_id', 'appid', name='user_game_library_pk'),
+    )
+
+class UserChatHistory(Base):
+    __tablename__ = "tbl_UserChatHistory"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("tbl_Users.id"), index=True, nullable=False)
-    appid: Mapped[int] = mapped_column(Integer, ForeignKey("tbl_SteamGames.appid"), index=True, nullable=False)
-    comment: Mapped[str] = mapped_column(String, index=False, nullable=False)
+    request: Mapped[str] = mapped_column(String, index=False, nullable=False)
+    respone: Mapped[str] = mapped_column(String, index=False, nullable=False)
+    created_at: Mapped[DateTime] = mapped_column(DateTime, index=True, nullable=False, default=func.now())

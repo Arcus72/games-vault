@@ -9,7 +9,7 @@ def cleanup_expired_records() -> None:
     sys.path.insert(0, str(backend_dir))
 
     from database.database import SessionLocal
-    from database.models import UserActivationTokens, UserSession
+    from database.models import UserActivationTokens, UserSession, Users
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
 

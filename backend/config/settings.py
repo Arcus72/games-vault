@@ -1,8 +1,8 @@
-import os
 from anyio.functools import lru_cache
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
+    DEBUG: bool
     DB_LINK: str
     STEAM_API_KEY: str
     GEMINI_API: str

@@ -1,25 +1,68 @@
-from datetime import datetime, timezone, timedelta
 import secrets
-import uuid
 import hashlib
-import base64
+import json
 from bcrypt import checkpw
+from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, HTTPException, Request, Response, Body
-from sqlalchemy import and_, func, nulls_last
+from sqlalchemy import and_, nulls_last
 from sqlalchemy.orm import Session
-from database.database import get_db
-from auth.user_auth import authenticate_session, create_new_session, authenticate_user, attach_user_to_session
-from database.functions import gen_password_hash, get_filtered_steam_games, get_searched_games, filter_user_library, GamesPagination, GET_STEAM64, get_steam_library_games_list, send_activation_email
-from database.models import UserActivationTokens, Users, UserSession, SteamGames, SteamLanguages, SteamGenres, SteamTags, SteamPlatforms, UserGameLibrary, Tags, Platforms, Genres, Languages
+from config.settings import get_settings
 from fastapi.middleware.cors import CORSMiddleware
-from schemas.schemas import GameFilter, GamesFilterRespone, UserCreate, UserLogin, GameSearchRespone, GameRespone, UserLibraryFilters, UserPasswordChange, SteamIdUpdate 
+from database.database import get_db
+from auth.user_auth import (
+    authenticate_session, 
+    create_new_session, 
+    authenticate_user, 
+    attach_user_to_session
+)
+from database.functions import (
+    gen_password_hash, 
+    get_filtered_steam_games, 
+    get_searched_games, 
+    filter_user_library, 
+    GamesPagination, 
+    GET_STEAM64, 
+    get_steam_library_games_list, 
+    send_activation_email,
+    check_steam_id64_exists
+)
+from database.models import (
+    UserActivationTokens, 
+    Users, 
+    UserSession, 
+    SteamGames, 
+    UserGameLibrary, 
+    Tags, 
+    Platforms, 
+    Genres, 
+    Languages,
+    UserChatHistory
+)
+from schemas.schemas import (
+    GameFilter,
+    GamesFilterRespone,
+    UserCreate, 
+    UserLogin, 
+    GameSearchRespone, 
+    GameRespone, 
+    UserLibraryFilters, 
+    UserPasswordChange, 
+    SteamIdUpdate, 
+    UserSessionResponse, 
+    SessionResponse
+)
 from graph import chatbot_app
 from langchain_core.messages import HumanMessage
 
 app = FastAPI(
-    
+    title="Games Vault API",
+    description="API for managing Steam game libraries and recommendations.",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+    debug=get_settings().DEBUG,
 )
-#uzupełnić to musze
 
 app.add_middleware(
     CORSMiddleware,
@@ -31,34 +74,37 @@ app.add_middleware(
 
 page_size = 30
 
-# zostawiam w razie czego ale jest nie potrzebna bo każdy endpoint ma Depends(authenticate_session) ewentualnie można wrzucić przy wejściu na strone
-@app.post("/api/set_user_session")
-def set_user_session(response: Response, session: UserSession = Depends(authenticate_session), db: Session = Depends(get_db)):
+@app.post("/api/set_user_session", response_model=dict)
+def set_user_session(response: Response, session: UserSession = Depends(authenticate_session), db: Session = Depends(get_db)) -> dict:
     if not session:
         new_session = create_new_session(response, db, user_id = None)
         return {"message": "New user session created.", "session_id": new_session.session_id}
     return {"message": "User session set successfully."}
 
-@app.get("/api/get_user_session")
-
-def get_user_session(session: UserSession = Depends(authenticate_session)):
-    if session:
-        return {"session_id": session.session_id, "user_id": session.user_id}
+@app.get("/api/get_user_session", response_model=SessionResponse)
+def get_user_session(session: UserSession = Depends(authenticate_session)) -> SessionResponse:
+    if session and session.session_id:
+        return SessionResponse(
+            session_id=session.session_id if get_settings().DEBUG else None,
+            user_id=session.user_id
+        )
     else:
         raise HTTPException(status_code=401, detail="Sesja użytkownika nie została znaleziona lub wygasła.")
 
-@app.get("/api/get_user_info")
-def get_user_info(user_session: UserSession = Depends(authenticate_user)):
+@app.get("/api/get_user_info", response_model=UserSessionResponse | dict)
+def get_user_info(user_session: UserSession = Depends(authenticate_user)) -> UserSessionResponse | dict:
     if user_session.user:
-        return {"user_id": user_session.user.id
-                , "username": user_session.user.username
-                , "email": user_session.user.email
-                , "steam_id": user_session.user.steam_id
-                , "session_id": user_session.session_id}
+        return UserSessionResponse(
+            session_id=user_session.session_id if get_settings().DEBUG else None,
+            user_id=user_session.user.id,
+            username=user_session.user.username,
+            email=user_session.user.email,
+            steam_id=user_session.user.steam_id
+        )
     return {"message": "Użytkownik nie jest zalogowany."}
 
-@app.post("/api/create_user")
-async def create_user(request: Request, data: UserCreate, session: UserSession = Depends(authenticate_session), db: Session = Depends(get_db)):
+@app.post("/api/create_user", response_model=dict)
+async def create_user(request: Request, data: UserCreate, session: UserSession = Depends(authenticate_session), db: Session = Depends(get_db)) -> dict:
     username = data.username
     email = data.email
     password = data.password
@@ -78,8 +124,7 @@ async def create_user(request: Request, data: UserCreate, session: UserSession =
         active=0
     )
     db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+    db.flush()
 
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -90,15 +135,17 @@ async def create_user(request: Request, data: UserCreate, session: UserSession =
         expires_at=datetime.now(timezone.utc) + timedelta(days=1)
     )
     db.add(new_activation_token)
-    db.commit()
-    db.refresh(new_activation_token)
     status = send_activation_email(new_user.email, token)
     if status.get("status") != "200":
-        raise HTTPException(status_code=500, detail=status.get("message", "Wystąpił błąd podczas wysyłania emaila aktywacyjnego."))
-    return {"message": "Użytkownik utworzony pomyślnie. Teraz możesz się zalogować.", "user_id": new_user.id}
+        db.rollback()
+        raise HTTPException(status_code=500, detail=status.get("message", "Wystąpił błąd podczas wysyłania emaila aktywacyjnego ze wględu na błedny mail lub błąd. Konto nie zostało dodane"))
+    db.commit()
+    db.refresh(new_user)
+    db.refresh(new_activation_token)
+    return {"message": "Użytkownik utworzony pomyślnie. Po aktywacji będzie można się zalogować do konta.", "user_id": new_user.id}
 
-@app.post("/api/activate_user/{token}")
-async def activate_user(token: str, db: Session = Depends(get_db)):
+@app.post("/api/activate_user/{token}", response_model=dict)
+async def activate_user(token: str, db: Session = Depends(get_db)) -> dict:
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     activation_token = db.query(UserActivationTokens).filter(UserActivationTokens.token == token_hash).first()
     if not activation_token:
@@ -117,8 +164,8 @@ async def activate_user(token: str, db: Session = Depends(get_db)):
 
     return {"message": "Konto zostało aktywowane pomyślnie."}
 
-@app.post("/api/login")
-async def login(request: Request, response: Response, data: UserLogin, db: Session = Depends(get_db), session: UserSession = Depends(authenticate_session)):
+@app.post("/api/login", response_model=dict)
+async def login(request: Request, response: Response, data: UserLogin, db: Session = Depends(get_db), session: UserSession = Depends(authenticate_session)) -> dict:
     if session and session.user_id is not None:
         return {"message": "Użytkownik jest już zalogowany.", "user_id": session.user_id}
     username_or_email = data.username_or_email
@@ -137,8 +184,8 @@ async def login(request: Request, response: Response, data: UserLogin, db: Sessi
     attach_user_to_session(session.session_id, user.id, db)
     return {"message": "Zalogowano pomyślnie.", "user_id": user.id}
 
-@app.delete("/api/logout")
-def logout(response: Response, user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)):
+@app.delete("/api/logout", response_model=dict)
+def logout(response: Response, user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)) -> dict:
     if user_session.user_id is None:
         raise HTTPException(status_code=401, detail="Użytkownik nie jest zalogowany.")
 
@@ -147,8 +194,8 @@ def logout(response: Response, user_session: UserSession = Depends(authenticate_
     response.delete_cookie(key="user_session_id")
     return {"message": "Wylogowano pomyślnie."}
 
-@app.post("/api/change_password")
-def change_password(data: UserPasswordChange, user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)):
+@app.patch("/api/change_password", response_model=dict)
+def change_password(data: UserPasswordChange, user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)) -> dict:
     if not data.old_password or not data.new_password:
         raise HTTPException(status_code=400, detail="Brakujące wymagane pola.")
 
@@ -165,16 +212,19 @@ def change_password(data: UserPasswordChange, user_session: UserSession = Depend
 
     return {"message": "Hasło zostało pomyślnie zmienione."}
 
-@app.post("/api/add_steam_id")
-def add_steam_id(data: SteamIdUpdate, user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)):
+@app.patch("/api/add_steam_id", response_model=dict)
+def add_steam_id(data: SteamIdUpdate, user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)) -> dict:
     steam_id = data.steam_id
-    print(steam_id)
     if not steam_id or user_session.user_id is None or 'https://steamcommunity.com/' not in steam_id:
         raise HTTPException(status_code=400, detail="Nieprawidłowy link do profilu Steam.")
 
     user = db.query(Users).filter(Users.id == user_session.user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="Użytkownik nie został znaleziony.")
+
+    if not check_steam_id64_exists(GET_STEAM64(steam_id)):
+        raise HTTPException(status_code=404, detail="Takie konto nie isntieje albo użytkownik ma profil prywatny")
+    
     user.steam_id = steam_id
     db.commit()
     return {"message": "Dodano Steam ID do profilu"}
@@ -232,7 +282,7 @@ def get_steam_games(filters: GameFilter, session: UserSession = Depends(authenti
     )
 
 @app.post("/api/get_user_library", response_model=GamesFilterRespone)
-def get_user_library(filters: UserLibraryFilters, db: Session = Depends(get_db), user_session: UserSession = Depends(authenticate_user)):
+def get_user_library(filters: UserLibraryFilters, db: Session = Depends(get_db), user_session: UserSession = Depends(authenticate_user)) -> GamesFilterRespone:
     page = filters.page
     if not page or page < 1:
         page = 1
@@ -261,8 +311,8 @@ def get_user_library(filters: UserLibraryFilters, db: Session = Depends(get_db),
         pages=total_pages,
     )
 
-@app.get("/api/games_search_bar")
-def games_search_bar(filter: str, session: UserSession = Depends(authenticate_session), db: Session = Depends(get_db)):
+@app.get("/api/games_search_bar", response_model=list[GameSearchRespone])
+def games_search_bar(filter: str, session: UserSession = Depends(authenticate_session), db: Session = Depends(get_db)) -> list[GameSearchRespone]:
     if filter is None or filter.strip() == "":
         raise HTTPException(status_code=400, detail="Searchbar jest pusty. Wprowadź nazwę gry lub jej fragment.")
     searchbar_size = 6
@@ -270,7 +320,7 @@ def games_search_bar(filter: str, session: UserSession = Depends(authenticate_se
     games = query.order_by(nulls_last(SteamGames.recommendations.desc())).limit(searchbar_size).all()
 
     if not games:
-        raise HTTPException(status_code=400, detail="Nie znaleziono gier.")
+        raise HTTPException(status_code=404, detail="Nie znaleziono gier.")
     return [
         GameSearchRespone(
             appid=game.appid,
@@ -279,31 +329,31 @@ def games_search_bar(filter: str, session: UserSession = Depends(authenticate_se
         ) for game in games
     ]
 
-@app.get("/api/get_tags")
-def get_tags(db: Session = Depends(get_db), session: UserSession = Depends(authenticate_session)):
+@app.get("/api/get_tags", response_model=list[str])
+def get_tags(db: Session = Depends(get_db), session: UserSession = Depends(authenticate_session)) -> list[str]:
     tags = db.query(Tags).order_by(Tags.tag.asc()).all()
     return [tag.tag for tag in tags]
 
-@app.get("/api/get_platforms")
-def get_platforms(db: Session = Depends(get_db), session: UserSession = Depends(authenticate_session)):
+@app.get("/api/get_platforms", response_model=list[str])
+def get_platforms(db: Session = Depends(get_db), session: UserSession = Depends(authenticate_session)) -> list[str]:
     platforms = db.query(Platforms).order_by(Platforms.platform.asc()).all()
     return [platform.platform for platform in platforms]
 
-@app.get("/api/get_genres")
-def get_genres(db: Session = Depends(get_db), session: UserSession = Depends(authenticate_session)):
+@app.get("/api/get_genres", response_model=list[str])
+def get_genres(db: Session = Depends(get_db), session: UserSession = Depends(authenticate_session)) -> list[str]:
     genres = db.query(Genres).order_by(Genres.genre.asc()).all()
     return [genre.genre for genre in genres]
 
-@app.get("/api/get_languages")
-def get_languages(db: Session = Depends(get_db), session: UserSession = Depends(authenticate_session)):
+@app.get("/api/get_languages", response_model=list[str])
+def get_languages(db: Session = Depends(get_db), session: UserSession = Depends(authenticate_session)) -> list[str]:
     languages = db.query(Languages).order_by(Languages.language.asc()).all()
     return [language.language for language in languages]
 
-
-@app.post("/api/toggle_library_game")
-def toggle_library_game(app_id: int = Body(embed=False), user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)):
+@app.post("/api/toggle_library_game", response_model=dict)
+def toggle_library_game(app_id: int = Body(embed=False), user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)) -> dict:
     user_id = user_session.user_id
-    if app_id and user_id:
+    app = db.get(SteamGames, app_id)
+    if app and app.appid and user_id:
         library = db.query(UserGameLibrary).filter(UserGameLibrary.user_id == user_id).filter(UserGameLibrary.appid == app_id).filter(UserGameLibrary.status == 2)
         wishlist = db.query(UserGameLibrary).filter(UserGameLibrary.user_id == user_id).filter(UserGameLibrary.appid == app_id).filter(UserGameLibrary.status == 1).first()
         if library.count() > 0:
@@ -321,12 +371,13 @@ def toggle_library_game(app_id: int = Body(embed=False), user_session: UserSessi
             db.refresh(new_lib_game)
             return {"status": 2, "message": "Dodano do biblioteki"}
         raise HTTPException(status_code=404, detail="Błąd przetawrzania")
+    raise HTTPException(status_code=404, detail="Nie ma takiej gry w bazie danych")
 
-@app.post("/api/add_games_from_steam")
-def add_games_from_steam(user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)):
+@app.post("/api/add_games_from_steam", response_model=dict)
+def add_games_from_steam(user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)) -> dict:
     user_id = user_session.user_id
     if user_id:
-        if user_session.last_steam_games_refresh_at and user_session.last_steam_games_refresh_at > datetime.now(timezone.utc).replace(tzinfo=None):
+        if user_session.last_steam_games_refresh_at and user_session.last_steam_games_refresh_at + timedelta(hours=24) > datetime.now(timezone.utc).replace(tzinfo=None):
             raise HTTPException(status_code=429, detail="Nie można odświeżyć biblioteki Steam częściej niż raz na 24 godziny.")
 
         user = db.query(Users).filter(Users.id == user_id).first()
@@ -371,10 +422,11 @@ def add_games_from_steam(user_session: UserSession = Depends(authenticate_user),
         return {"status": "success", "message": "Gry z biblioteki Steam zostały dodane do Twojej biblioteki."}
     raise HTTPException(status_code=404, detail="Błąd przetwarzania.")
 
-@app.post("/api/toggle_wishlist_game")
-def toggle_wishlist_game(app_id: int = Body(embed=False), user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)):
+@app.post("/api/toggle_wishlist_game", response_model=dict)
+def toggle_wishlist_game(app_id: int = Body(embed=False), user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)) -> dict:
     user_id = user_session.user_id
-    if app_id and user_id:
+    app = db.get(SteamGames, app_id)
+    if app and app.appid and user_id:
         wishlist = db.query(UserGameLibrary).filter(UserGameLibrary.user_id == user_id).filter(UserGameLibrary.appid == app_id).filter(UserGameLibrary.status == 1).first()
         library = db.query(UserGameLibrary).filter(UserGameLibrary.user_id == user_id).filter(UserGameLibrary.appid == app_id).filter(UserGameLibrary.status == 2).count()
         if library > 0:
@@ -390,11 +442,13 @@ def toggle_wishlist_game(app_id: int = Body(embed=False), user_session: UserSess
             db.refresh(new_wish_game)
             return {"status": 1, "message": "Dodano do listy życzeń"}
         raise HTTPException(status_code=404, detail="Błąd przetawrzania")
+    raise HTTPException(status_code=404, detail="Nie ma takiej gry w bazie danych")
 
-@app.post("/api/toggle_hide_game")
-def toggle_hide_game(app_id: int = Body(embed=False), user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)):
+@app.post("/api/toggle_hide_game", response_model=dict)
+def toggle_hide_game(app_id: int = Body(embed=False), user_session: UserSession = Depends(authenticate_user), db: Session = Depends(get_db)) -> dict:
     user_id = user_session.user_id
-    if app_id and user_id:
+    app = db.get(SteamGames, app_id)
+    if app and app.appid and user_id:
         lib = db.query(UserGameLibrary).filter(UserGameLibrary.user_id == user_id).filter(UserGameLibrary.appid == app_id).first()
         if lib and lib.status == 2:
             lib.status = 3
@@ -409,11 +463,12 @@ def toggle_hide_game(app_id: int = Body(embed=False), user_session: UserSession 
         elif not lib:
             raise HTTPException(status_code=404, detail="Nie można ukryć gry, która nie jest w bibliotece")
         raise HTTPException(status_code=404, detail="Błąd przetawrzania")
+    raise HTTPException(status_code=404, detail="Nie ma takiej gry w bazie danych")
 
 @app.post("/api/message")
 async def get_message(
     data: dict,
-    user_session: UserSession = Depends(authenticate_session),
+    user_session: UserSession = Depends(authenticate_user),
     db: Session = Depends(get_db),
 ):
     user_message = data.get("question", "")
@@ -434,8 +489,19 @@ async def get_message(
     bot_reply = result["messages"][-1].content[0]["text"]
     games = result.get("games", [])
 
-    return {
+    response = {
         "success": True,
         "response": bot_reply,
         "games": games,
     }
+
+    user_history_entry = UserChatHistory(
+        user_id = user_session.user_id,
+        request = user_message,
+        respone = json.dumps(response) 
+    )
+
+    db.add(user_history_entry)
+    db.commit()
+
+    return response

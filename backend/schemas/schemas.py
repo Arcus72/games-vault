@@ -1,6 +1,15 @@
 from datetime import date
 from pydantic import BaseModel, ConfigDict
 
+class SessionResponse(BaseModel):
+    session_id: str | None = None
+    user_id: int | None = None
+
+class UserSessionResponse(SessionResponse):
+    username: str 
+    email: str 
+    steam_id: str | None = None
+
 class UserCreate(BaseModel):
     username: str
     email: str
@@ -30,7 +39,6 @@ class GameFilter(BaseModel):
     release_date_min_year: int | None = None
     release_date_max_year: int | None = None
     sorting: Sorting | None = None
-
 
 class UserLibraryFilters(GameFilter):
     status: int | None = None              # 0 -> Brak 1 -> Wishlist 2 -> Library 3 -> Library_Hidden

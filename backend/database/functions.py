@@ -1,14 +1,13 @@
 import requests
 import smtplib
 from bcrypt import gensalt, hashpw
-from sqlalchemy import func, Integer, nulls_last, extract
+from sqlalchemy import func, nulls_last, extract
 from sqlalchemy.orm import Session
 from config.settings import Settings, get_settings
 from database.models import SteamGames, Genres, Platforms, Languages, Tags, UserGameLibrary
 from schemas.schemas import GameFilter, UserLibraryFilters
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from datetime import datetime, timezone
 
 def gen_password_hash(password: str) -> str:
     salt = gensalt()
@@ -44,9 +43,9 @@ def get_filtered_steam_games(db: Session, filters: GameFilter):
             else:
                 query = query.order_by(nulls_last(sort_column.desc()))
         else:
-            query = query.order_by(nulls_last(SteamGames.popularity.asc()))
+            query = query.order_by(nulls_last(SteamGames.popularity.desc()))
     else:
-        query = query.order_by(nulls_last(SteamGames.popularity.asc()))
+        query = query.order_by(nulls_last(SteamGames.popularity.desc()))
     return query.distinct()
 
 def get_searched_games(db: Session, search_query: str):
@@ -69,7 +68,7 @@ def GamesPagination(query, page: int, page_size: int):
     games = query.offset((page - 1) * page_size).limit(page_size).all()
     return games, total_pages
 
-def GET_STEAM64(steam_profile_url: str, settings: Settings = get_settings()):
+def GET_STEAM64(steam_profile_url: str, settings: Settings = get_settings()) -> str:
     if 'https://steamcommunity.com/id/' in steam_profile_url:
         custom_id = steam_profile_url.split('https://steamcommunity.com/id/')[1].replace('/', '')
         STEAMID64 = requests.get('https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/?key={}&vanityurl={}'.format(settings.STEAM_API_KEY, custom_id)).json()
@@ -88,17 +87,49 @@ def get_steam_library_games_list(steam_id64: str, settings: Settings = get_setti
         data = response.json()
         games = data['response']['games']
 
-    if not games:
-        raise ValueError("Nie znaleziono gier w bibliotece Steam dla podanego uzytkownika.")
+        if not games:
+                raise ValueError("Nie znaleziono gier w bibliotece Steam dla podanego uzytkownika albo profil jest prywatny. Sprawdź ustawienia prywatności konta Steam.")
+        
+        games_list = {}
+        for game in games:
+            if game['playtime_forever'] > 0:
+                games_list[game['appid']] = game['playtime_forever']
+        return games_list
 
-    games_list = {}
-    for game in games:
-        if game['playtime_forever'] > 0:
-            games_list[game['appid']] = game['playtime_forever']
+    elif response.status_code == 403:
+        raise ValueError("Nieprawidłowy klucz API Steam. Sprawdź ustawienia.")
+    elif response.status_code == 429:
+        raise ValueError("Przekroczono limit żądań do API Steam. Spróbuj ponownie później.")
 
-    return games_list
+def check_steam_id64_exists(steam_id64: str) -> bool:
+    if (
+        not isinstance(steam_id64, str)
+        or len(steam_id64) != 17
+        or not steam_id64.isascii()
+        or not steam_id64.isdecimal()
+    ):
+        return False
 
-def send_activation_email(email: str, token: str, settings: Settings = get_settings()):
+    url = (
+        "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key={}&steamids={}"
+    ).format(get_settings().STEAM_API_KEY, steam_id64)
+
+    response = requests.get(url)
+    if response.status_code == 200:
+        try:
+            data = response.json()
+        except ValueError:
+            return False
+        if not isinstance(data, dict):
+            return False
+        response_data = data.get("response")
+        if not isinstance(response_data, dict):
+            return False
+        players = response_data.get("players")
+        return isinstance(players, list) and bool(players)
+    return False
+
+def send_activation_email(email: str, token: str, settings: Settings = get_settings()) -> dict:
 
     activation_link = f"http://localhost:3000/activate?token={token}"
     subject = "Aktywacja konta w Games Vault"
@@ -117,4 +148,4 @@ def send_activation_email(email: str, token: str, settings: Settings = get_setti
             server.send_message(msg)
             return {"status": "200", "message": "Email aktywacyjny został wysłany."}
     except Exception as e:
-        return {"status": "500", "message": str(e)}
+        return {"status": "500", "message": "Bład wysłania maila konto nie zostało dodane"}
