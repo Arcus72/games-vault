@@ -1,7 +1,7 @@
 from functools import lru_cache
 from config.settings import get_settings
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_openai import ChatOpenAI
+# from langchain_openai import ChatOpenAI
 from sentence_transformers import SentenceTransformer
 import joblib
 

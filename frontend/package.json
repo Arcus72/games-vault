@@ -19,5 +19,9 @@
     "@types/react-dom": "^19.3.0",
     "sass": "^1.105.0",
     "typescript": "~5.8.3"
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true,
+    "sharp@0.34.5": true
   }
 }
