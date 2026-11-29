@@ -1,7 +1,7 @@
-from schemas.agent_schemas import AgentState
+from agents.tools import apply_filters
 from database.database import get_db
 from database.models import SteamGames
-from agents.tools import apply_filters
+from schemas.agent_schemas import AgentState
 
 
 def releases_node(state: AgentState) -> AgentState:

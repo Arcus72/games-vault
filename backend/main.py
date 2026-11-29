@@ -15,11 +15,32 @@ from fastapi.middleware.cors import CORSMiddleware
 from schemas.schemas import GameFilter, GamesFilterRespone, UserCreate, UserLogin, GameSearchRespone, GameRespone, UserLibraryFilters, UserPasswordChange, SteamIdUpdate
 from graph import chatbot_app
 from langchain_core.messages import HumanMessage
+from contextlib import asynccontextmanager
+from model_loader import get_als_artifacts, get_embedding_model, get_llm_model
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # --- STARTUP (wykonuje się raz przy uruchomieniu serwera) ---
+    print("🚀 Inicjalizacja zasobów aplikacji...")
+    get_embedding_model()
+    get_als_artifacts()
+    get_llm_model()
+    print("✅ Wszystkie modele załadowane do pamięci.")
+
+    yield  # W tym momencie aplikacja zaczyna przyjmować zapytania
+
+    # --- SHUTDOWN (wykonuje się przy zamykaniu serwera) ---
+    print("🛑 Zamykanie aplikacji i czyszczenie zasobów...")
+    get_embedding_model.cache_clear()
+    get_als_artifacts.cache_clear()
+    get_llm_model.cache_clear()
+
 
 app = FastAPI(
-
+    lifespan=lifespan,
 )
-#uzupełnić to musze
+# uzupełnić to musze
 
 app.add_middleware(
     CORSMiddleware,

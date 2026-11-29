@@ -1,12 +1,16 @@
 import numpy as np
-from langchain_core.runnables import RunnableConfig
-from sqlalchemy.orm import Session
-
+from agents.tools import (
+    apply_filters,
+    get_user_library,
+    search_game_id_by_vector,
+)
 from database.database import get_db
 from database.models import SteamGames
+from langchain_core.runnables import RunnableConfig
+from model_loader import score_als_candidates
 from schemas.agent_schemas import AgentState
-from agents.tools import apply_filters, search_game_id, search_game_id_by_vector, get_user_library
-from model_loader import get_als_recommendations
+from schemas.schemas import GameFilter
+from sqlalchemy.orm import Session
 
 
 def resolve_reference_ids(references: list) -> list[int]:
@@ -15,7 +19,6 @@ def resolve_reference_ids(references: list) -> list[int]:
 
     for ref in references or []:
         if isinstance(ref, str) and ref.strip():
-            # game = search_game_id(ref)
             game = search_game_id_by_vector(ref)
             if game.get("status") == "success" and game.get("appid") is not None:
                 ref_ids.append(int(game["appid"]))
@@ -62,9 +65,9 @@ def build_user_profile(
     return (profile / norm) if norm > 0 else None
 
 
-def get_popular_fallback(db: Session, filters: dict, excluded_ids: set[int], limit: int = 15) -> list[int]:
+def get_popular_fallback(db: Session, filters: GameFilter | None, excluded_ids: set[int], limit: int = 15) -> list[int]:
     """Zwraca najpopularniejsze gry, respektując filtry i wykluczenia."""
-    print("ℹBrak biblioteki i referencji — zwracam najpopularniejsze gry.")
+    print("ℹ️ Brak biblioteki i referencji — zwracam najpopularniejsze gry.")
     query = db.query(SteamGames.appid, SteamGames.name, SteamGames.popularity)
 
     if excluded_ids:
@@ -85,7 +88,12 @@ def get_popular_fallback(db: Session, filters: dict, excluded_ids: set[int], lim
 
 def rank_hybrid_candidates(candidate_games: list, user_id: int | None, top_n: int = 15) -> list[int]:
     """Łączy wynik Content-Based (distance) z Collaborative Filtering (ALS) i zwraca TOP N."""
-    cf_scores_map = get_als_recommendations(user_id, N=1000) if user_id is not None else {}
+    candidate_appids = [game.appid for game in candidate_games]
+    cf_scores_map = (
+        score_als_candidates(user_id=user_id, candidate_appids=candidate_appids)
+        if user_id is not None
+        else {}
+    )
     alpha = 0.6 if cf_scores_map else 1.0
 
     scored = []
@@ -106,7 +114,7 @@ def rank_hybrid_candidates(candidate_games: list, user_id: int | None, top_n: in
     return [g[0] for g in top_games]
 
 
-def recommendation_node(state: AgentState, config: RunnableConfig) -> AgentState:
+def recommendation_node(state: AgentState, config: RunnableConfig) -> dict:
     print("recommendation agent")
 
     filters = state.get("filters") or {}
@@ -127,7 +135,9 @@ def recommendation_node(state: AgentState, config: RunnableConfig) -> AgentState
 
         # Pobranie kandydatów z Content-Based Filtering
         distance_col = SteamGames.embedding.cosine_distance(user_profile).label("distance")
-        query = db.query(SteamGames.appid, SteamGames.name, distance_col)
+        query = db.query(SteamGames.appid, SteamGames.name, distance_col).filter(
+            SteamGames.embedding.isnot(None)
+        )
 
         if excluded_ids:
             query = query.filter(~SteamGames.appid.in_(excluded_ids))
