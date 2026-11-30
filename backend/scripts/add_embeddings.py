@@ -1,3 +1,4 @@
+from sqlalchemy import or_
 from database.database import get_db
 from model_loader import get_embedding_model
 from database.models import SteamGames
@@ -7,29 +8,41 @@ def add_embeddings(batch_size: int = 4):
     db = next(get_db())
     embedding_model = get_embedding_model()
 
+    # Brakuje embeddingu opisu lub embeddingu nazwy
+    missing_filter = or_(
+        SteamGames.embedding.is_(None),
+        SteamGames.embedding_name.is_(None),
+    )
+
     try:
-        # Pobieramy tylko rekordy, które nie mają jeszcze wygenerowanego wektora
-        games = db.query(SteamGames).filter(SteamGames.embedding.is_(None)).all()
-        total_games = len(games)
-        print(f"Znaleziono {total_games} gier bez embeddingu.")
+        total_games = db.query(SteamGames).filter(missing_filter).count()
+        print(f"Znaleziono {total_games} gier z brakującymi embeddingami.")
+        processed = 0
 
-        for i in range(0, total_games, batch_size):
-            batch = games[i : i + batch_size]
+        while True:
+            # Pobieramy porcjami z bazy, zamiast ładować wszystko naraz do pamięci
+            batch = db.query(SteamGames).filter(missing_filter).limit(batch_size).all()
+            if not batch:
+                break
 
-            # 1. Tworzenie pełnego tekstu opisowego dla każdej gry z paczki
             doc_texts = []
+            game_names = []
+
+            # 1. Przygotowanie tekstów do zakodowania
             for game in batch:
+                # Przygotowanie samego tytułu
+                game_names.append(game.name or "")
+
+                # Przygotowanie pełnego tekstu opisowego
                 short_desc = (game.short_description or "").strip()
                 about_game = (game.about_the_game or "").strip()
 
-                # Nagłówek podstawowych informacji
                 text_parts = [
                     f"Tytuł: {game.name}",
                     f"Deweloper: {game.developer or ''}",
                     f"Wydawca: {game.publisher or ''}",
                 ]
 
-                # Jeśli opisy są identyczne lub jeden z nich jest pusty, dodajemy tylko jeden
                 if short_desc == about_game or not about_game:
                     if short_desc:
                         text_parts.append(f"Opis: {short_desc}")
@@ -39,23 +52,32 @@ def add_embeddings(batch_size: int = 4):
                     if about_game:
                         text_parts.append(f"O grze: {about_game}")
 
-                full_text = "\n".join(text_parts)
-                doc_texts.append(full_text)
+                doc_texts.append("\n".join(text_parts))
 
-            # 2. Wygenerowanie wektorów w jednej paczce (Batching)
-            vectors = embedding_model.encode(doc_texts)
+            # 2. Wygenerowanie wektorów w paczkach (Batching)
+            desc_vectors = embedding_model.encode(doc_texts)
+            name_vectors = embedding_model.encode(game_names, normalize_embeddings=True)
 
-            # 3. Przypisanie wektorów do obiektów ORM
-            for game, vector in zip(batch, vectors):
-                game.embedding = (
-                    vector.tolist() if hasattr(vector, "tolist") else vector
-                )
+            # 3. Przypisanie wektorów do obiektów ORM (tylko tam, gdzie ich brakuje)
+            for game, desc_vec, name_vec in zip(batch, desc_vectors, name_vectors):
+                if game.embedding is None:
+                    game.embedding = (
+                        desc_vec.tolist()
+                        if hasattr(desc_vec, "tolist")
+                        else list(desc_vec)
+                    )
+
+                if game.embedding_name is None:
+                    game.embedding_name = (
+                        name_vec.tolist()
+                        if hasattr(name_vec, "tolist")
+                        else list(name_vec)
+                    )
 
             # 4. Zapis do bazy
             db.commit()
-            print(
-                f"Zapisano {min(i + batch_size, total_games)} / {total_games} gier"
-            )
+            processed += len(batch)
+            print(f"Zapisano {processed} / {total_games} gier")
 
         print("Proces generowania embeddingów zakończony sukcesem!")
 

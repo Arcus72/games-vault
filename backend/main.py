@@ -8,7 +8,6 @@ from sqlalchemy import and_, nulls_last
 from sqlalchemy.orm import Session
 from config.settings import get_settings
 from fastapi.middleware.cors import CORSMiddleware
-<<<<<<< HEAD
 from database.database import get_db
 from auth.user_auth import (
     authenticate_session, 
@@ -52,9 +51,6 @@ from schemas.schemas import (
     UserSessionResponse, 
     SessionResponse
 )
-=======
-from schemas.schemas import GameFilter, GamesFilterRespone, UserCreate, UserLogin, GameSearchRespone, GameRespone, UserLibraryFilters, UserPasswordChange, SteamIdUpdate
->>>>>>> 66ea7f88b9bdd2bc5af6c99b50db44db8b29afc3
 from graph import chatbot_app
 from langchain_core.messages import HumanMessage
 from contextlib import asynccontextmanager
@@ -80,7 +76,6 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-<<<<<<< HEAD
     title="Games Vault API",
     description="API for managing Steam game libraries and recommendations.",
     version="1.0.0",
@@ -88,12 +83,8 @@ app = FastAPI(
     redoc_url="/redoc",
     openapi_url="/openapi.json",
     debug=get_settings().DEBUG,
+    lifespan=lifespan
 )
-=======
-    lifespan=lifespan,
-)
-# uzupełnić to musze
->>>>>>> 66ea7f88b9bdd2bc5af6c99b50db44db8b29afc3
 
 app.add_middleware(
     CORSMiddleware,
@@ -168,7 +159,6 @@ async def create_user(request: Request, data: UserCreate, session: UserSession =
     db.add(new_activation_token)
     status = send_activation_email(new_user.email, token)
     if status.get("status") != "200":
-<<<<<<< HEAD
         db.rollback()
         raise HTTPException(status_code=500, detail=status.get("message", "Wystąpił błąd podczas wysyłania emaila aktywacyjnego ze wględu na błedny mail lub błąd. Konto nie zostało dodane"))
     db.commit()
@@ -178,12 +168,6 @@ async def create_user(request: Request, data: UserCreate, session: UserSession =
 
 @app.post("/api/activate_user/{token}", response_model=dict)
 async def activate_user(token: str, db: Session = Depends(get_db)) -> dict:
-=======
-        raise HTTPException(status_code=500, detail=status.get("message", "Wystąpił błąd podczas wysyłania emaila aktywacyjnego."))
-    return {"message": "Link aktywacyjny wysłany na email", "user_id": new_user.id}
-@app.post("/api/activate_user/{token}")
-async def activate_user(token: str, db: Session = Depends(get_db)):
->>>>>>> 66ea7f88b9bdd2bc5af6c99b50db44db8b29afc3
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     activation_token = db.query(UserActivationTokens).filter(UserActivationTokens.token == token_hash).first()
     if not activation_token:
@@ -543,3 +527,48 @@ async def get_message(
     db.commit()
 
     return response
+
+@app.get("/api/history")
+async def get_chat_history(
+    user_session: UserSession = Depends(authenticate_user),
+    db: Session = Depends(get_db),
+):
+    messages = (
+        db.query(UserChatHistory)
+        .filter(UserChatHistory.user_id == user_session.user_id)
+        .order_by(UserChatHistory.created_at.asc(), UserChatHistory.id.asc())
+        .all()
+    )
+
+    formatted_messages = []
+    for msg in messages:
+        parsed_response = json.loads(msg.respone)
+        formatted_messages.append(
+            {
+                "id": msg.id,
+                "request": msg.request,
+                "response": parsed_response.get("response", ""),
+                "games": parsed_response.get("games", []),
+                "created_at": msg.created_at.isoformat(),
+            }
+        )
+
+    return {"success": True, "messages": formatted_messages}
+
+@app.delete("/api/history")
+async def reset_chat_history(
+    user_session: UserSession = Depends(authenticate_user),
+    db: Session = Depends(get_db),
+):
+    # Usuwamy wszystkie wiadomości użytkownika z bazy
+    db.query(UserChatHistory).filter(
+        UserChatHistory.user_id == user_session.user_id
+    ).delete()
+    db.commit()
+
+    # Czyścimy pamięć wątku w LangGraph, żeby bot nie pamiętał starej rozmowy
+    thread_id = str(user_session.user_id)
+    if hasattr(chatbot_app, "checkpointer") and chatbot_app.checkpointer:
+        await chatbot_app.checkpointer.adelete_thread(thread_id)
+
+    return {"success": True}
