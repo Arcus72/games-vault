@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict
 
 class SessionResponse(BaseModel):
     session_id: str | None = None
     user_id: int | None = None
+    expires_at: datetime | None = None
 
 class UserSessionResponse(SessionResponse):
     username: str 

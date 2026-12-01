@@ -100,7 +100,7 @@ page_size = 30
 def set_user_session(response: Response, session: UserSession = Depends(authenticate_session), db: Session = Depends(get_db)) -> dict:
     if not session:
         new_session = create_new_session(response, db, user_id = None)
-        return {"message": "New user session created.", "session_id": new_session.session_id}
+        return {"message": "New user session created."}
     return {"message": "User session set successfully."}
 
 @app.get("/api/get_user_session", response_model=SessionResponse)
@@ -108,7 +108,8 @@ def get_user_session(session: UserSession = Depends(authenticate_session)) -> Se
     if session and session.session_id:
         return SessionResponse(
             session_id=session.session_id if get_settings().DEBUG else None,
-            user_id=session.user_id
+            user_id=session.user_id,
+            expires_at=session.expires_at
         )
     else:
         raise HTTPException(status_code=401, detail="Sesja użytkownika nie została znaleziona lub wygasła.")
@@ -203,7 +204,7 @@ async def login(request: Request, response: Response, data: UserLogin, db: Sessi
     elif not checkpw(password.encode('utf-8'), user.password_hash.encode('utf-8')):
         raise HTTPException(status_code=401, detail="Błędny mail lub hasło.")
 
-    attach_user_to_session(session.session_id, user.id, db)
+    attach_user_to_session(session, response, user.id, db)
     return {"message": "Zalogowano pomyślnie.", "user_id": user.id}
 
 @app.delete("/api/logout", response_model=dict)
