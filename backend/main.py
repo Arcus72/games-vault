@@ -224,7 +224,7 @@ def change_password(data: UserPasswordChange, user_session: UserSession = Depend
 
     user = db.query(Users).filter(Users.id == user_session.user_id).first()
     if not user:
-        raise HTTPException(status_code=404, detail="Użytkownik nie został znaleziony.")
+        raise HTTPException(status_code=401, detail="Użytkownik nie został znaleziony.")
 
     if not checkpw(data.old_password.encode('utf-8'), user.password_hash.encode('utf-8')):
         raise HTTPException(status_code=401, detail="Błędne stare hasło.")

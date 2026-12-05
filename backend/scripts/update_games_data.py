@@ -88,8 +88,8 @@ def update_games_data() -> None:
 
         recent_releases = db.query(SteamGames).filter(
             SteamGames.release_date != None,
-            func.to_date(SteamGames.release_date, 'DD.MM.YYYY') >= (datetime.now() - timedelta(days=60)),
-            SteamGames.last_update < (datetime.now() - timedelta(days=14)) 
+            SteamGames.release_date >= (datetime.now() - timedelta(days=60)).date(),
+            SteamGames.last_update < (datetime.now() - timedelta(days=14))
         ).order_by(SteamGames.last_update, SteamGames.release_date).limit(50).all()
 
         last_year_releases = db.query(SteamGames).filter(
