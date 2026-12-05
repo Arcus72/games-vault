@@ -1,4 +1,4 @@
-import { ChatGame, Game, FilterValues } from "./main";
+import { ChatGame, Game, FilterValues } from './main';
 
 export interface MessageResponse {
   success: boolean;
@@ -50,4 +50,17 @@ export interface SimpleMessage {
 export interface StatusChangeResponse {
   status: number;
   message: string;
+}
+
+export interface ChatbotHistoryMessage {
+  id: number;
+  request: string;
+  response: string;
+  games: ChatGame[];
+  created_at: Date;
+}
+
+export interface ChatbotHistoryResponse {
+  success: boolean;
+  messages: ChatbotHistoryMessage[];
 }

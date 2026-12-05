@@ -9,6 +9,7 @@ import type {
   GetUserGames,
   StatusChangeResponse,
   NewPasswordData,
+  ChatbotHistoryResponse,
 } from '../interfaces/api';
 import { AuthUser } from '../interfaces/main';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
@@ -107,6 +108,11 @@ export const activateAccount = (token: string): Promise<SimpleMessage> =>
 
 export const getSearchResults = (filter: string): Promise<SearchBarGameResponse[]> =>
   get<SearchBarGameResponse[]>(`/api/games_search_bar?${new URLSearchParams({ filter })}`);
+
+export const getChatbotHistory = (): Promise<ChatbotHistoryResponse> =>
+  get<ChatbotHistoryResponse>(`/api/history`);
+
+export const delChatbotHistory = () => del<{ success: boolean }>('/api/history');
 
 export const loadAtributeListForFilter = async (
   path: string,

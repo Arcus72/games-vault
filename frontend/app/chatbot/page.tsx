@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { Fragment, useState, useEffect, useRef } from 'react';
 import Markdown from 'react-markdown';
 import './chat.scss';
 import FilterAside from '@/components/FilterAside/FilterAside';
 import { FilterValues } from '../../interfaces/main';
 import GameCard from '../../components/GameCard/GameCard';
-import { sendMessage } from '../../lib/api';
+import { sendMessage, getChatbotHistory, delChatbotHistory } from '../../lib/api';
 import type { ChatGame, Game } from '../../interfaces/main';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
@@ -54,6 +54,28 @@ export default function ChatView() {
     if (!isLogged()) {
       router.push('/');
     }
+
+    getChatbotHistory().then((response) => {
+      const conversation: Message[] = [];
+
+      for (let message of response.messages) {
+        const userQuestion: Message = {
+          from: 'user',
+          text: message.request,
+        };
+
+        const botResponse: Message = {
+          from: 'bot',
+          text: message.response,
+          games: message.games.map((game) => toGame(game)),
+        };
+
+        conversation.push(userQuestion);
+        conversation.push(botResponse);
+      }
+
+      setMessages(conversation);
+    });
   }, []);
 
   useEffect(() => {
@@ -61,6 +83,12 @@ export default function ChatView() {
       messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
     }
   }, [messages, typing]);
+
+  const deleteHistory = () => {
+    delChatbotHistory().then(() => {
+      setMessages([]);
+    });
+  };
 
   const send = async (text: string) => {
     if (!text.trim() || typing) return;
@@ -82,11 +110,7 @@ export default function ChatView() {
       ]);
       return;
     }
-    setMessages((m) => [
-      ...m,
-      { from: 'bot', text: res.response },
-      ...(res.games?.length ? [{ from: 'bot' as const, games: res.games.map(toGame) }] : []),
-    ]);
+    setMessages((m) => [...m, { from: 'bot', text: res.response, games: res.games?.map(toGame) }]);
   };
 
   return (
@@ -126,23 +150,22 @@ export default function ChatView() {
             </div>
           ) : (
             <div className='Chat__window'>
-              {messages.map((m, i) =>
-                m.games ? (
-                  <div className='Chat__windowGames' key={i}>
-                    {m.games.map((g) => (
-                      <GameCard key={g.appid} game={g} />
-                    ))}
-                  </div>
-                ) : (
-                  <div key={i} className={`Chat__bubble Chat__bubble--${m.from}`}>
-                    {m.from === 'bot' ? (
-                      <Markdown>{formatMarkdown(m.text ?? '')}</Markdown>
-                    ) : (
-                      m.text
-                    )}
-                  </div>
-                ),
-              )}
+              {messages.map((m, i) => (
+                <Fragment key={i}>
+                  {m.text && (
+                    <div className={`Chat__bubble Chat__bubble--${m.from}`}>
+                      {m.from === 'bot' ? <Markdown>{formatMarkdown(m.text)}</Markdown> : m.text}
+                    </div>
+                  )}
+                  {m.games && m.games.length > 0 && (
+                    <div className='Chat__windowGames'>
+                      {m.games.map((g) => (
+                        <GameCard key={g.appid} game={g} />
+                      ))}
+                    </div>
+                  )}
+                </Fragment>
+              ))}
               {typing && (
                 <div className='Chat__bubble Chat__bubble--typing'>
                   <span className='Chat__bubbleDot' />
@@ -163,11 +186,19 @@ export default function ChatView() {
           >
             <button
               type='button'
-              className='Chat__inputCategory'
+              className='Chat__inputButtons'
               onClick={() => setFiltersOpen((o) => !o)}
               aria-label='Przełącz filtry'
             >
-              <img className='Chat__inputCategoryImg' src='/assets/category.svg' alt='' />
+              <img className='Chat__inputImg' src='/assets/category.svg' alt='' />
+            </button>
+            <button
+              type='button'
+              className='Chat__inputButtons'
+              onClick={() => deleteHistory()}
+              aria-label='Przełącz filtry'
+            >
+              <img className='Chat__inputImg' src='/assets/bin.svg' alt='' />
             </button>
             <input
               className='Chat__inputField'
