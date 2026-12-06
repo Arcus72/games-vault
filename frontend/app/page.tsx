@@ -50,10 +50,9 @@ export default function MainPage() {
             <span className='Gallery__titleAccent'>Epicką Przygodę</span>
           </h1>
           <p className='Gallery__text'>
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Duis neque dui, aliquet ac nibh
-            id, aliquet suscipit felis. Curabitur eleifend purus quam, non congue lorem rutrum a.
-            Sed dictum nunc ligula, et dignissim diam bibendum ac. Nullam ut sapien non massa
-            molestie porta a nec quam. Pellentesque gravida urna non ex efficitur,
+            Wszystkie Twoje gry w jednym miejscu. Od ukrytych perełek indie po największe hity AAA.
+            Zsynchronizuj bibliotekę Steam, uporządkuj tytuły i skorzystaj z rekomendacji AI, gdy
+            zabraknie Ci pomysłu, w co zagrać dalej.
           </p>
         </div>
       </section>

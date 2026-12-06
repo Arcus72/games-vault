@@ -131,7 +131,7 @@ def check_steam_id64_exists(steam_id64: str) -> bool:
 
 def send_activation_email(email: str, token: str, settings: Settings = get_settings()) -> dict:
 
-    activation_link = f"http://localhost:3000/aktywacja?token={token}"
+    activation_link = f"{settings.FRONTEND_URL.rstrip('/')}/aktywacja?token={token}"
     subject = "Aktywacja konta w Games Vault"
     body = f"Witaj,\n\nDziękujemy za rejestrację w Games Vault! Aby aktywować swoje konto, kliknij w poniższy link:\n\n{activation_link}\n\nLink jest ważny przez 24 godziny.\n\nPozdrawiamy,\nZespół Games Vault"
 

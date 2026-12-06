@@ -26,11 +26,25 @@ interface Props {
   showOnlyStatsu?: null | 1 | 2 | 3;
 }
 
+const configureVisibleBadges = (
+  currentStaus: number,
+  visibleBadges: number[],
+  showOnlyStatsu: null | 1 | 2 | 3,
+): Badge[] => {
+  // 1 - Wishlist
+  // 2 - Library
+  // 3 - Hidden
+  if (showOnlyStatsu != null) return BADGES.filter(({ id }) => visibleBadges.includes(id));
+  let currentVisibleBadges: number[] = visibleBadges;
+  if (currentStaus == 1) currentVisibleBadges = [1, 2];
+  if (currentStaus == 2) currentVisibleBadges = [2];
+  if (currentStaus == 3) currentVisibleBadges = [3];
+  return BADGES.filter(({ id }) => currentVisibleBadges.includes(id));
+};
+
 function GameCard({ game, visibleBadges = [1, 2, 3], showOnlyStatsu = null }: Props) {
   const [gameStatus, setGameStatus] = useState<number>(game.status);
   const [isStatusEditable, setIsStatusEditable] = useState<boolean>(true);
-
-  const sliderIndex = BADGES.findIndex((b) => b.id === gameStatus);
 
   const changeGameStatus = (app_id: number, sourceBtn: 'library' | 'wishlist' | 'hidden') => {
     if (!isStatusEditable) return;
@@ -38,8 +52,6 @@ function GameCard({ game, visibleBadges = [1, 2, 3], showOnlyStatsu = null }: Pr
     setIsStatusEditable(false);
     toggleGameStatus(app_id, sourceBtn)
       .then((res: StatusChangeResponse) => {
-        console.log(res);
-
         setGameStatus(res.status);
         showMessage(res.message);
       })
@@ -50,6 +62,9 @@ function GameCard({ game, visibleBadges = [1, 2, 3], showOnlyStatsu = null }: Pr
         setIsStatusEditable(true);
       });
   };
+
+  const currentVisibleBadges = configureVisibleBadges(gameStatus, visibleBadges, showOnlyStatsu);
+  const sliderIndex = currentVisibleBadges.findIndex((b) => b.id === gameStatus);
 
   if (showOnlyStatsu && showOnlyStatsu !== gameStatus) return null;
 
@@ -73,23 +88,21 @@ function GameCard({ game, visibleBadges = [1, 2, 3], showOnlyStatsu = null }: Pr
             className={`GameCard__badgeSlider ${sliderIndex >= 0 ? 'GameCard__badgeSlider--show' : ''}`}
             style={{ '--i': Math.max(sliderIndex, 0) } as React.CSSProperties}
           />
-          {BADGES.filter(({ id }) => visibleBadges.indexOf(id) != -1).map(
-            ({ id, status, icon, alt }) => (
-              <button
-                key={id}
-                type='button'
-                className='GameCard__badge'
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
+          {currentVisibleBadges.map(({ id, status, icon, alt }) => (
+            <button
+              key={id}
+              type='button'
+              className='GameCard__badge'
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
 
-                  changeGameStatus(game.appid, status);
-                }}
-              >
-                <img className='GameCard__badgeIcon' src={icon} alt={alt} />
-              </button>
-            ),
-          )}
+                changeGameStatus(game.appid, status);
+              }}
+            >
+              <img className='GameCard__badgeIcon' src={icon} alt={alt} />
+            </button>
+          ))}
         </div>
       )}
     </a>

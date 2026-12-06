@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     DEBUG: bool = False
+    FRONTEND_URL: str = "http://localhost:80"
     DB_LINK: str
     STEAM_API_KEY: str
     OPENAI_API_KEY: str

@@ -88,7 +88,7 @@ export default function LibraryPage() {
                 <GameCard
                   key={g.appid}
                   game={g}
-                  visibleBadges={[1, 2, 3]}
+                  visibleBadges={[2, 3]}
                   showOnlyStatsu={gameStatus}
                 />
               ))}

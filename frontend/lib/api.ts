@@ -14,26 +14,60 @@ import type {
 import { AuthUser } from '../interfaces/main';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+function clearClientAuthStorage() {
+  if (typeof window === 'undefined') return;
+
+  const hadAuth = Boolean(window.localStorage.getItem('auth_user'));
+  window.localStorage.removeItem('auth_user');
+
+  document.cookie.split(';').forEach((cookie) => {
+    const name = cookie.split('=')[0].trim();
+    if (name) {
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+    }
+  });
+
+  if (hadAuth) {
+    window.location.replace('/logowanie');
+  }
+}
+async function handleResponse<T>(res: Response): Promise<T> {
+  const data = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearClientAuthStorage();
+    }
+
+    const message =
+      (data && typeof data === 'object' && 'detail' in data
+        ? (data as { detail?: string }).detail
+        : null) ?? `Request failed with status ${res.status}`;
+
+    throw Object.assign(new Error(message), { status: res.status });
+  }
+
+  return data as T;
+}
+
+async function requestWithBody<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     credentials: 'include',
     cache: 'no-store',
   });
 
-  const data = await res.json().catch(() => null);
+  return handleResponse<T>(res);
+}
 
-  if (!res.ok) {
-    const message =
-      (data && typeof data === 'object' && 'detail' in data
-        ? (data as { detail?: string }).detail
-        : null) ?? `Request failed with status ${res.status}`;
-    throw Object.assign(new Error(message), { status: res.status });
-  }
+async function post<T>(path: string, body: unknown): Promise<T> {
+  return requestWithBody<T>('POST', path, body);
+}
 
-  return data as T;
+async function patch<T>(path: string, body: unknown): Promise<T> {
+  return requestWithBody<T>('PATCH', path, body);
 }
 
 async function get<T>(path: string): Promise<T> {
@@ -43,17 +77,7 @@ async function get<T>(path: string): Promise<T> {
     credentials: 'include',
   });
 
-  const data = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    const message =
-      (data && typeof data === 'object' && 'detail' in data
-        ? (data as { detail?: string }).detail
-        : null) ?? `Request failed with status ${res.status}`;
-    throw Object.assign(new Error(message), { status: res.status });
-  }
-
-  return data as T;
+  return handleResponse<T>(res);
 }
 
 async function del<T>(path: string): Promise<T> {
@@ -63,17 +87,7 @@ async function del<T>(path: string): Promise<T> {
     cache: 'no-store',
   });
 
-  const data = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    const message =
-      (data && typeof data === 'object' && 'detail' in data
-        ? (data as { detail?: string }).detail
-        : null) ?? `Request failed with status ${res.status}`;
-    throw Object.assign(new Error(message), { status: res.status });
-  }
-
-  return data as T;
+  return handleResponse<T>(res);
 }
 
 export const getUserGames = (data: GetUserGames): Promise<GamesResponse> =>
@@ -88,10 +102,10 @@ export const sendMessage = (data: unknown): Promise<MessageResponse> =>
 export const createUser = (data: CreateUserData) => post<SimpleMessage>('/api/create_user', data);
 
 export const updatePassword = (data: NewPasswordData) =>
-  post<SimpleMessage>('/api/change_password', data);
+  patch<SimpleMessage>('/api/change_password', data);
 
 export const updateSteamId = (newSteamID: string) =>
-  post<SimpleMessage>('/api/add_steam_id', { steam_id: newSteamID });
+  patch<SimpleMessage>('/api/add_steam_id', { steam_id: newSteamID });
 
 export const loadSteamLibrary = (): Promise<SimpleMessage> =>
   post<SimpleMessage>('/api/add_games_from_steam', {});
