@@ -26,11 +26,10 @@ def add_new_releases(app_ids: list[int]) -> None:
     backend_dir = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(backend_dir))
 
-    error_log_path = backend_dir / "error_log.txt"
+    error_log_path = backend_dir / "scripts" /"error_log.txt"
 
-    from database.database import SessionLocal
     from database.models import SteamGames, Tags, Platforms, Languages
-    from datetime import date, datetime
+    from datetime import datetime
     from time import sleep
 
     PLATFORM_MAPPING = {
@@ -66,14 +65,20 @@ def add_new_releases(app_ids: list[int]) -> None:
                         response = requests.get(details_url) 
                         if response.status_code == 200:
                             data = response.json()
+                            if (
+                                not data.get(str(app_id), {}).get("success")
+                                or "data" not in data[str(app_id)]
+                            ):
+                                with open(error_log_path, "a") as f:
+                                    f.write(f"No data for appid {app_id}.\n")
+                                break
+
                             game_data = data[str(app_id)]["data"]
                             release_date_str = game_data.get("release_date", {}).get("date", None)
-                            release_date = release_date_str.split(" ")[0] + "." + str(POLISH_MONTHS.get(release_date_str.split(" ")[1], 1)) + "." + release_date_str.split(" ")[2] if release_date_str else None
+                            date_parts = release_date_str.split(" ") if release_date_str else []
+                            release_date = date_parts[0] + "." + str(POLISH_MONTHS.get(date_parts[1], 1)) + "." + date_parts[2] if len(date_parts) == 3 and date_parts[1] in POLISH_MONTHS else None
                             release_date = datetime.strptime(release_date, "%d.%m.%Y").date() if release_date else None
-                            is_released = (1 if game_data.get("release_date", {}).get("coming_soon", True) == False 
-                                or game_data.get("release_date", {}).get("date", None) < datetime.now().date() 
-                                else 0
-                            ) 
+                            is_released = 1 if game_data.get("release_date", {}).get("coming_soon", True) == False or (release_date is not None and release_date < datetime.now().date()) else 0
                             pc_requirements = json.dumps(game_data.get("pc_requirements", {}), ensure_ascii=False) if game_data.get("pc_requirements") else None
 
                             new_game = SteamGames(
@@ -126,6 +131,7 @@ def add_new_releases(app_ids: list[int]) -> None:
                         else:
                             with open(error_log_path, "a") as f:
                                 f.write(f"Failed to fetch details for appid {app_id}.\n")
+                            break
                 except Exception as e:
                     with open(error_log_path, "a") as f:
                         f.write(f"Error processing appid {app_id}: {str(e)}\n")

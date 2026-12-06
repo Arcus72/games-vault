@@ -10,7 +10,6 @@ def add_embeddings(batch_size: int = 4):
             SteamGames.embedding_name.is_(None),
         )
 
-        # Pobieramy wszystkie brakujące gry
         games = db.query(SteamGames).filter(missing_filter).all()
         if not games:
             print("Wszystkie gry mają już wygenerowane embeddingi.")
@@ -22,7 +21,6 @@ def add_embeddings(batch_size: int = 4):
         doc_texts = []
         game_names = []
 
-        # Przygotowanie tekstów do zakodowania
         for game in games:
             game_names.append(game.name or "")
 
@@ -46,7 +44,6 @@ def add_embeddings(batch_size: int = 4):
 
             doc_texts.append("\n".join(text_parts))
 
-        # Wygenerowanie wektorów
         desc_vectors = embedding_model.encode(
             doc_texts, batch_size=batch_size, show_progress_bar=True
         )
@@ -57,7 +54,6 @@ def add_embeddings(batch_size: int = 4):
             show_progress_bar=True,
         )
 
-        # Przypisanie wektorów do obiektów ORM
         for game, desc_vec, name_vec in zip(games, desc_vectors, name_vectors):
             if game.embedding is None:
                 game.embedding = (
@@ -69,9 +65,4 @@ def add_embeddings(batch_size: int = 4):
                     name_vec.tolist() if hasattr(name_vec, "tolist") else list(name_vec)
                 )
 
-    # Po wyjściu z bloku `with` następuje automatyczny commit i zamknięcie sesji
     print(f"Zapisano {len(games)} gier. Proces zakończony sukcesem!")
-
-
-if __name__ == "__main__":
-    add_embeddings()
