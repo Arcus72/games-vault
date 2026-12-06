@@ -2,7 +2,7 @@ import numpy as np
 from agents.tools import (
     apply_filters,
     get_user_library,
-    search_game_id_by_vector,
+    resolve_game_id,
 )
 from database.database import get_db
 from database.models import SteamGames
@@ -13,13 +13,16 @@ from schemas.schemas import GameFilter
 from sqlalchemy.orm import Session
 
 
-def resolve_reference_ids(references: list) -> list[int]:
+def resolve_reference_ids(
+    references: list,
+    db: Session,
+) -> list[int]:
     """Zamienia nazwy gier referencyjnych na listę poprawnych Steam appid."""
     ref_ids = []
 
     for ref in references or []:
         if isinstance(ref, str) and ref.strip():
-            game = search_game_id_by_vector(ref)
+            game = resolve_game_id(ref, db=db)
             if game.get("status") == "success" and game.get("appid") is not None:
                 ref_ids.append(int(game["appid"]))
     return list(dict.fromkeys(ref_ids))
@@ -116,15 +119,14 @@ def rank_hybrid_candidates(candidate_games: list, user_id: int | None, top_n: in
 
 def recommendation_node(state: AgentState, config: RunnableConfig) -> dict:
     print("recommendation agent")
+    db = next(get_db())
 
     filters = state.get("filters") or {}
     user_id = config.get("configurable", {}).get("user_id")
     library_ids = get_user_library(user_id) or []
-    references_ids = resolve_reference_ids(state.get("references") or [])
+    references_ids = resolve_reference_ids(state.get("references") or [], db=db)
     excluded_ids = set(library_ids) | set(references_ids)
     num_of_results = state.get("number_of_results")
-
-    db = next(get_db())
 
     try:
         user_profile = build_user_profile(db, references_ids, library_ids)

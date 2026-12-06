@@ -488,13 +488,16 @@ def toggle_hide_game(app_id: int = Body(embed=False), user_session: UserSession 
         raise HTTPException(status_code=404, detail="Błąd przetawrzania")
     raise HTTPException(status_code=404, detail="Nie ma takiej gry w bazie danych")
 
-@app.post("/api/message")
+@app.post("/api/message", response_model=dict)
 async def get_message(
     data: dict,
     user_session: UserSession = Depends(authenticate_user),
     db: Session = Depends(get_db),
 ):
-    user_message = data.get("question", "")
+    user_message = (data.get("question") or "").strip()
+    if not user_message:
+        raise HTTPException(status_code=400, detail="Wiadomość nie może być pusta.")
+
     filters = data.get("filters", {})
 
     config = {
@@ -506,10 +509,12 @@ async def get_message(
     }
 
     inputs = {"messages": [HumanMessage(content=user_message)]}
-
     result = await chatbot_app.ainvoke(inputs, config=config)
 
-    bot_reply = result["messages"][-1].content[0]["text"]
+    if not result or not result.get("messages"):
+        raise HTTPException(status_code=500, detail="Błąd przetwarzania odpowiedzi.")
+
+    bot_reply = result["messages"][-1].content
     games = result.get("games", [])
 
     response = {
@@ -529,7 +534,7 @@ async def get_message(
 
     return response
 
-@app.get("/api/history")
+@app.get("/api/history", response_model=dict)
 async def get_chat_history(
     user_session: UserSession = Depends(authenticate_user),
     db: Session = Depends(get_db),
@@ -556,7 +561,7 @@ async def get_chat_history(
 
     return {"success": True, "messages": formatted_messages}
 
-@app.delete("/api/history")
+@app.delete("/api/history", response_model=dict)
 async def reset_chat_history(
     user_session: UserSession = Depends(authenticate_user),
     db: Session = Depends(get_db),

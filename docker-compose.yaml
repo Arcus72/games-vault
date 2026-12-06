@@ -47,7 +47,7 @@ services:
     environment:
       DEBUG: ${DEBUG:-false}
       DB_LINK: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/gamesvault
-      GEMINI_API: ${GEMINI_API}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
       STEAM_API_KEY: ${STEAM_API_KEY}
       MODEL_NAME: ${MODEL_NAME:-BAAI/bge-m3}
       HF_TOKEN: ${HF_TOKEN:-}

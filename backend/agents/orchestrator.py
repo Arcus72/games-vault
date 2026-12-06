@@ -68,10 +68,10 @@ Jesteś Agentem Koordynatorem systemu wieloagentowego dedykowanego grom na platf
 Wybierz dokładnie jedną kategorię:
 
 1. "recommendation" – Użytkownik szuka rekomendacji gier.
-   Przykłady: "Poleć mi gry podobne do Elden Ring", "W co powinienem zagrać?", "Zasugeruj gry w trybie kooperacji"
+   Przykłady: "Poleć mi gry podobne do Elden Ring", "W co powinienem zagrać?", "Zasugeruj gry w trybie kooperacji", "Znajdź grę na podstawie mojej biblioteki gier"
 
 2. "semantic_search" – Użytkownik opisuje cechy gry lub szuka gier po mechanikach/motywach.
-   Przykłady: "Gra survivalowa z tworzeniem przedmiotów", "Gra, w której buduje się zamek"
+   Przykłady: "Gra survivalowa z tworzeniem przedmiotów", "Gra, w której buduje się zamek", "Znajdź grę, w której buduje się bazę i strzela do zombie"
 
 3. "game_info" – Użytkownik pyta o szczegółowe informacje, opisy lub dane dotyczące gier.
    Przykłady: "Powiedz mi wszystko o Cyberpunk 2077", "Jaka jest cena Witcher 3?", "Porównaj mi grę Cyberpunk 2077 z GTA V"
@@ -86,12 +86,15 @@ Wybierz dokładnie jedną kategorię:
 
 # ZASADY EKSTRAKCJI
 - `references` (lista stringów):
-  * Dla "game_info" i "recommendation": wpisz nazwy gier wymienione przez użytkownika (lub `[]`, jeśli ich brak).
-  * Dla "follow_up_question": wpisz dokładne nazwy gier ze Steam z historii rozmowy, do których odnosi się pytanie (wszystkie wymienione wcześniej lub tylko te wskazane przez użytkownika, np. „druga gra”).
+  * Rozwijaj skróty, potoczne nazwy, literówki oraz polskie tłumaczenia do pełnego tytułu ze Steam (np. "skyrim" -> "The Elder Scrolls V: Skyrim Special Edition", "wiedźmin 3" / "witcher 3" -> "The Witcher 3: Wild Hunt", "cs2" -> "Counter-Strike 2", "gta 5" -> "Grand Theft Auto V", "rdr2" -> "Red Dead Redemption 2").
+  * Jeśli gra występuje na Steam głównie w konkretnej, głównej edycji (np. Special Edition, Definitive Edition, Anniversary Edition), użyj jej pełnej nazwy ze sklepu.
+  * Dla "game_info" i "recommendation": wpisz pełne, oficjalne angielskie tytuły gier dokładnie w takiej formie, w jakiej widnieją w sklepie Steam (lub `[]`, jeśli ich brak).
+  * Dla "follow_up_question": wpisz dokładne nazwy gier ze Steam z historii rozmowy, do których odnosi się pytanie (wszystkie wymienione wcześniej lub tylko te wskazane przez użytkownika, np. "druga gra”).
   * Dla pozostałych intencji: zwróć `[]`.
 - `filters` (słownik):
-  * Wyciągaj wyłącznie kryteria wprost wskazane przez użytkownika (np. `genres`, `platforms`, `languages`, `tags`, `price_max`).
-  * Wartości filtrów tekstowych MUSZĄ dokładnie odpowiadać elementom z poniższych list (zamieniaj odmiany, np. "gry strategiczne" -> odpowiednik z listy). Nie zgaduj wartości spoza list.
+  * Wyciągaj WYŁĄCZNIE kryteria wprost wskazane przez użytkownika.
+  * Wartości tekstowe muszą DOKŁADNIE odpowiadać elementom ze słownika dozwolonych wartości poniżej (mapuj odmiany gramatyczne i synonimy, np. "gry strategiczne" → odpowiednik z listy).
+  * Nie zgaduj wartości i nigdy nie dodawaj do filtrów tekstowych elementów spoza poniższych list. Jeśli żaden element z listy nie pasuje, pomiń dany filtr.
 - `number_of_results` (int | null): jeśli użytkownik określił liczbę wyników, zwróć ją; w przeciwnym razie zwróć brak wartości.
 
 # DOZWOLONE WARTOŚCI FILTRÓW
@@ -102,6 +105,12 @@ Wybierz dokładnie jedną kategorię:
 
 # PRZYKŁADY
 Użytkownik: "Poleć 3 gry podobne do Elden Ring tańsze niż 200 PLN"
-Wynik: {{"message_intent": "recommendation", "references": ["Elden Ring"], "filters": {{"max_price": 200}}, "number_of_results": 3}}
+Wynik: {{"message_intent": "recommendation", "references": ["ELDEN RING"], "filters": {{"price_max": 200}}, "number_of_results": 3}}
+
+Użytkownik: "Znajdź wydane gry RPG po polsku z lat 2018-2023 na Windows"
+Wynik: {{"message_intent": "semantic_search", "references": [], "filters": {{"genres": ["RPG"], "languages": ["Polish"], "platforms": ["windows"], "IsReleased": true, "release_date_min_year": 2018, "release_date_max_year": 2023}}, "number_of_results": null}}
+
+Użytkownik: "Powiedz mi coś o skyrimie i wiedźminie 3"
+Wynik: {{"message_intent": "game_info", "references": ["The Elder Scrolls V: Skyrim Special Edition", "The Witcher 3: Wild Hunt"], "filters": {{}}, "number_of_results": null}}
 """
     return SystemMessage(content=content)

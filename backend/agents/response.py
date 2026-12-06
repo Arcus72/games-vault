@@ -10,9 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 def _create_text_response(text: str, games: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Tworzy ustandaryzowany słownik odpowiedzi dla stanu agenta."""
-    response: dict[str, Any] = {
-        "messages": [AIMessage(content=[{"type": "text", "text": text}])]
-    }
+    response: dict[str, Any] = {"messages": [AIMessage(content=text)]}
     if games is not None:
         response["games"] = games
     return response
@@ -80,11 +78,19 @@ def _format_summary_game_details(game: SteamGames, header: str) -> str:
 
 def _build_prompt_context(intent: str, games: list[SteamGames]) -> tuple[str, str] | None:
     """Dobiera odpowiedni kontekst oraz instrukcje systemowe w zależności od intencji."""
+    must_include_all_rule = (
+        "OBOWIĄZKOWO opisz i wymień w odpowiedzi WSZYSTKIE gry podane w poniższym kontekście — "
+        "nie pomijaj żadnego tytułu. Jeśli któraś z gier nie pasuje w pełni do dokładnych kryteriów "
+        "zapytania użytkownika, mimo wszystko krótko ją opisz i zaznacz, że jest to również ciekawa propozycja "
+        "do zagrania, zaproponowana przez system."
+    )
+
     if intent in ("game_info", "follow_up_question"):
         context_str = "\n\n".join(_format_full_game_details(g) for g in games)
         instructions = (
             "Odpowiadaj na pytania użytkownika WYŁĄCZNIE na podstawie poniższych informacji z bazy danych. "
-            "Opisuj tylko te gry, o których posiadasz pełne dane, ignorując poboczne wzmianki o innych tytułach:"
+            f"{must_include_all_rule} "
+            "Ignoruj jedynie poboczne wzmianki o innych tytułach, które nie mają własnej sekcji w kontekście:"
         )
         return context_str, instructions
 
@@ -92,8 +98,8 @@ def _build_prompt_context(intent: str, games: list[SteamGames]) -> tuple[str, st
         context_str = "\n".join(_format_full_game_details(g) for g in games)
         instructions = (
             "Prezentujesz zestawienie najpopularniejszych premier gier. Odpowiadaj WYŁĄCZNIE "
-            "na podstawie poniższych danych i opisuj tylko tytuły z własną sekcją szczegółów, "
-            "pomijając inne wzmianki:"
+            f"na podstawie poniższych danych. {must_include_all_rule} "
+            "Pomijaj jedynie poboczne wzmianki o tytułach bez własnej sekcji szczegółów:"
         )
         return context_str, instructions
 
@@ -102,8 +108,8 @@ def _build_prompt_context(intent: str, games: list[SteamGames]) -> tuple[str, st
             _format_summary_game_details(g, "ZNALEZIONA GRA") for g in games
         )
         instructions = (
-            "Na podstawie poniższych informacji z bazy danych przedstaw użytkownikowi wszystkie "
-            "podane gry i krótko wyjaśnij, dlaczego do niego pasują.\n"
+            "Na podstawie poniższych informacji z bazy danych przedstaw użytkownikowi WSZYSTKIE "
+            f"podane gry (łącznie sztuk: {len(games)}). {must_include_all_rule}\n"
             "Odpowiadaj WYŁĄCZNIE na podstawie poniższego kontekstu:"
         )
         return context_str, instructions
@@ -113,8 +119,9 @@ def _build_prompt_context(intent: str, games: list[SteamGames]) -> tuple[str, st
             _format_summary_game_details(g, "DEDYKOWANA REKOMENDACJA") for g in games
         )
         instructions = (
-            "Na podstawie analizy preferencji oraz biblioteki użytkownika dobrano dla niego poniższe propozycje gier.\n"
-            "Przedstaw te rekomendacje w atrakcyjny sposób, wyjaśniając, dlaczego te pozycje są warte uwagi.\n"
+            "Na podstawie analizy preferencji oraz biblioteki użytkownika dobrano dla niego poniższe propozycje gier "
+            f"(łącznie sztuk: {len(games)}).\n"
+            f"{must_include_all_rule}\n"
             "Odpowiadaj WYŁĄCZNIE na podstawie poniższego kontekstu z bazy danych:"
         )
         return context_str, instructions
@@ -122,7 +129,7 @@ def _build_prompt_context(intent: str, games: list[SteamGames]) -> tuple[str, st
     return None
 
 
-def _generate_llm_response(instructions: str, context_str: str, user_message: Any) -> Any:
+def _generate_llm_response(instructions: str, context_str: str, user_message: Any) -> str:
     """Wywołuje model językowy i loguje wygenerowaną odpowiedź."""
     system_prompt = SystemMessage(
         content=f"Jesteś ekspertowym doradcą i asystentem gier wideo. {instructions}\n\nKONTEKST:\n{context_str}"
@@ -137,10 +144,12 @@ def _generate_llm_response(instructions: str, context_str: str, user_message: An
     )
     print(f"\n\nRESPONSE AGENT OUTPUT:\n{content_text}\n--------------------\n")
 
-    return response.content
+    return content_text
 
 
-def _serialize_games_for_frontend(games: list[SteamGames]) -> list[dict[str, Any]]:
+def _serialize_games_for_frontend(
+    games: list[SteamGames],
+) -> list[dict[str, Any]]:
     """Mapuje obiekty modeli ORM na strukturę słownikową zwracaną w stanie."""
     return [
         {

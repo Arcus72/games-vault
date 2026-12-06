@@ -1,24 +1,16 @@
 from functools import lru_cache
 from config.settings import get_settings
-from langchain_google_genai import ChatGoogleGenerativeAI
-# from langchain_openai import ChatOpenAI
+from langchain_openai import ChatOpenAI
 from sentence_transformers import SentenceTransformer
 import joblib
 
 
 @lru_cache(maxsize=1)
-def get_llm_model() -> ChatGoogleGenerativeAI:
-    """Zwraca instancję modelu LLM Google GenAI"""
+def get_llm_model() -> ChatOpenAI:
+    """Zwraca instancję modelu LLM OpenAI"""
     settings = get_settings()
 
-    return ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", api_key=settings.GEMINI_API)
-
-# @lru_cache(maxsize=1)
-# def get_llm_model() -> ChatOpenAI:
-#     """Zwraca instancję modelu LLM OpenAI"""
-#     settings = get_settings()
-
-#     return ChatOpenAI(model="gpt-4o-mini", openai_api_key=settings.OPENAI_API)
+    return ChatOpenAI(model="gpt-4o-mini", openai_api_key=settings.OPENAI_API_KEY)
 
 @lru_cache(maxsize=1)
 def get_embedding_model() -> SentenceTransformer:

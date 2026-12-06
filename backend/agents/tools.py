@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from typing import Any
 
@@ -14,9 +15,10 @@ from model_loader import get_embedding
 from pydantic import ValidationError
 from rapidfuzz import fuzz, process
 from schemas.schemas import GameFilter
+from sqlalchemy.orm import Session
 
-VECTOR_SIMILARITY_THRESHOLD = 0.70
-FUZZY_SCORE_THRESHOLD = 70.0
+VECTOR_SIMILARITY_THRESHOLD = 0.75
+FUZZY_SCORE_THRESHOLD = 80.0
 
 def _ensure_list(value: Any) -> list[str]:
     """Upewnia się, że wartość filtra tekstowego jest listą niepustych stringów."""
@@ -91,13 +93,52 @@ def apply_filters(query, filters: GameFilter | dict[str, Any] | None):
     return query
 
 
-def search_game_id(game_name: str) -> dict[str, Any]:
-    """Wyszukuje ID (appid) oraz dokładną nazwę gry w bazie danych."""
+def search_game_id_exact(game_name: str, db: Session) -> dict[str, Any]:
+    """Szybkie wyszukiwanie dokładnego tytułu w bazie (ignoruje wielkość liter)."""
     clean_name = (game_name or "").strip()
     if not clean_name:
         return {"status": "error", "message": "Pusta nazwa gry", "appid": None}
 
-    db = next(get_db())
+    escaped_name = (
+        clean_name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    )
+
+    try:
+        row = (
+            db.query(SteamGames.appid, SteamGames.name)
+            .filter(SteamGames.name.ilike(escaped_name, escape="\\"))
+            .first()
+        )
+
+        if row:
+            appid, best_title = row
+            print(f"🎯 Exact Match: '{clean_name}' -> '{best_title}' (appid: {appid})")
+            return {
+                "status": "success",
+                "appid": appid,
+                "matched_name": best_title,
+                "searched_query": clean_name,
+                "match_type": "exact",
+            }
+
+        return {
+            "status": "not_found",
+            "message": f"Brak dokładnego dopasowania dla: {clean_name}",
+            "appid": None,
+            "searched_query": clean_name,
+        }
+
+    except Exception as e:
+        print(f"❌ Błąd w search_game_id_exact: {e}")
+        return {"status": "error", "message": str(e), "appid": None}
+
+
+def search_game_id_fuzzy(game_name: str, db: Session) -> dict[str, Any]:
+    """Wyszukuje ID (appid) oraz dokładną nazwę gry w bazie danych (RapidFuzz)."""
+    clean_name = (game_name or "").strip()
+    if not clean_name:
+        return {"status": "error", "message": "Pusta nazwa gry", "appid": None}
+
     try:
         games_dict = dict(
             db.query(SteamGames.name, SteamGames.appid)
@@ -127,9 +168,10 @@ def search_game_id(game_name: str) -> dict[str, Any]:
                 "appid": ref_id,
                 "matched_name": best_title,
                 "searched_query": clean_name,
+                "match_type": "fuzzy",
             }
 
-        print(f"⚠️ Brak lub słabe dopasowanie dla '{clean_name}'")
+        print(f"⚠️ Brak lub słabe dopasowanie fuzzy dla '{clean_name}'")
         return {
             "status": "not_found",
             "message": f"Nie znaleziono gry: {clean_name}",
@@ -138,19 +180,16 @@ def search_game_id(game_name: str) -> dict[str, Any]:
         }
 
     except Exception as e:
-        print(f"❌ Błąd w search_game_id: {e}")
+        print(f"❌ Błąd w search_game_id_fuzzy: {e}")
         return {"status": "error", "message": str(e), "appid": None}
-    finally:
-        db.close()
 
 
-def search_game_id_by_vector(game_name: str) -> dict[str, Any]:
+def search_game_id_vector(game_name: str, db: Session) -> dict[str, Any]:
     """Wyszukuje ID (appid) oraz dokładną nazwę gry przy użyciu embeddingów (pgvector)."""
     clean_name = (game_name or "").strip()
     if not clean_name:
         return {"status": "error", "message": "Pusta nazwa gry", "appid": None}
 
-    db = next(get_db())
     try:
         query_vector = get_embedding(clean_name)
 
@@ -191,10 +230,11 @@ def search_game_id_by_vector(game_name: str) -> dict[str, Any]:
                 "appid": appid,
                 "matched_name": best_title,
                 "searched_query": clean_name,
+                "match_type": "vector",
             }
 
         print(
-            f"⚠️ Zbyt słabe dopasowanie dla '{clean_name}' "
+            f"⚠️ Zbyt słabe dopasowanie wektorowe dla '{clean_name}' "
             f"(najbliżej: '{best_title}', similarity: {similarity * 100:.1f}%)"
         )
         return {
@@ -205,10 +245,35 @@ def search_game_id_by_vector(game_name: str) -> dict[str, Any]:
         }
 
     except Exception as e:
-        print(f"❌ Błąd w search_game_id_by_vector: {e}")
+        print(f"❌ Błąd w search_game_id_vector: {e}")
         return {"status": "error", "message": str(e), "appid": None}
-    finally:
-        db.close()
+
+
+def resolve_game_id(game_name: str, db: Session) -> dict[str, Any]:
+    """
+    Główna funkcja łącząca wszystkie strategie wyszukiwania w kolejności:
+    1. Exact / Near-Exact (SQL ilike, case-insensitive)
+    2. RapidFuzz (literówki, brakujące podtytuły)
+    3. pgvector (skróty, nazwy potoczne i inne języki)
+    """
+
+    clean_name = (game_name or "").strip()
+    if not clean_name:
+        return {"status": "error", "message": "Pusta nazwa gry", "appid": None}
+
+    # 1. Exact / Near-exact
+    res = search_game_id_exact(clean_name, db=db)
+    if res["status"] == "success":
+        return res
+
+    # 2. Fuzzy match
+    res = search_game_id_fuzzy(clean_name, db=db)
+    if res["status"] == "success":
+        return res
+
+    # 3. Vector search
+    res = search_game_id_vector(clean_name, db=db)
+    return res
 
 
 def get_user_library(user_id: int | None) -> list[int]:

@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     DB_LINK: str
     STEAM_API_KEY: str
-    GEMINI_API: str
+    OPENAI_API_KEY: str
     MODEL_NAME: str
     HF_TOKEN: str
     SMTP_USER: str
