@@ -18,7 +18,6 @@ def clean_language(language: str) -> str:
 
 def add_new_releases(app_ids: list[int]) -> None:
     import requests
-    from database.database import SessionLocal
     import json
     import sys
     from pathlib import Path
@@ -28,6 +27,7 @@ def add_new_releases(app_ids: list[int]) -> None:
 
     error_log_path = backend_dir / "scripts" /"error_log.txt"
 
+    from database.database import SessionLocal
     from database.models import SteamGames, Tags, Platforms, Languages
     from datetime import datetime
     from time import sleep
