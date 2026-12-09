@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-curl -f -o db_backup.backup "https://gamesvaultstorage.blob.core.windows.net/backup/GamesVault_DB?sp=r&st=2026-12-04T11:45:59Z&se=2027-10-14T19:00:59Z&spr=https&sv=2026-02-06&sr=b&sig=So1ImHJ%%2FlBwRXH6USTkLXe9JN6zfEc7Pg8oio1R0BZM%%3D"
+curl -f -o db_backup.backup "https://gamesvaultstorage.blob.core.windows.net/backup/db_backup.backup?sp=r&st=2026-12-09T10:59:09Z&se=2027-03-24T19:14:09Z&spr=https&sv=2026-02-06&sr=b&sig=v94DpS6NRVd%%2BiFyjYIhoZEQjcrR23lP5NeeApszvBHA%%3D"
